@@ -1,4 +1,4 @@
-"""Local training pipeline: CV model selection, tuning, calibration."""
+"""Local training pipeline: CV, tuning, calibration and probability ensembles."""
 
 from __future__ import annotations
 
@@ -32,7 +32,11 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.utils.class_weight import compute_class_weight
 
 from models.mlp import TorchMLPClassifier
-from models.screening import screening_threshold, select_screening_candidate
+from models.screening import (
+    ProbabilityEnsemble,
+    screening_threshold,
+    select_screening_candidate,
+)
 
 try:
     from lightgbm import LGBMClassifier
@@ -78,6 +82,7 @@ VALIDATION_SIZE = 0.25  # of the non-test rows -> 60/20/20 train/validation/test
 CV_FOLDS = 5
 TUNE_ITERATIONS = 12
 TOP_K_TO_TUNE = 2
+ENSEMBLE_MLP_WEIGHTS = (0.75, 0.5, 0.25)
 HIGH_RISK_MIN_PRECISION = 0.5  # "High" band: at least half of flagged validation cases are positive
 
 
@@ -328,6 +333,12 @@ def train_production_model(
     minimum_recall=0.8,
     minimum_precision=0.5,
 ):
+    """Compare calibrated single models and MLP/LightGBM blends on validation.
+
+    Both ensemble members are fitted using training rows only. Validation chooses
+    the model, blend weight and threshold before test evaluation. An infeasible
+    search raises without replacing existing artifacts.
+    """
     if not 0 < minimum_recall <= 1:
         raise ValueError("minimum_recall must be in (0, 1].")
     if not 0 < minimum_precision <= 1:
@@ -372,11 +383,27 @@ def train_production_model(
             fit_estimator(name, estimator, X_train, y_train, sample_weight)
 
         final_models[name] = calibrate_model(estimator, X_train, y_train)
-        probabilities = final_models[name].predict_proba(X_val)[:, 1]
+
+    # Blend the fitted, calibrated members; do not refit them on validation/test.
+    ensemble_candidates = {}
+    if {"mlp", "lightgbm"}.issubset(final_models):
+        for mlp_weight in ENSEMBLE_MLP_WEIGHTS:
+            lightgbm_weight = 1.0 - mlp_weight
+            name = f"blend_mlp{mlp_weight:g}_lightgbm{lightgbm_weight:g}"
+            final_models[name] = ProbabilityEnsemble(
+                estimators=[final_models["mlp"], final_models["lightgbm"]],
+                weights=[mlp_weight, lightgbm_weight],
+            )
+            ensemble_candidates[name] = {
+                "members": ["mlp", "lightgbm"],
+                "mlp_weight": mlp_weight,
+                "lightgbm_weight": lightgbm_weight,
+            }
+
+    for name, model in final_models.items():
+        probabilities = model.predict_proba(X_val)[:, 1]
         threshold = screening_threshold(y_val, probabilities, minimum_recall)
-        validation_metrics[name] = evaluate_model(
-            final_models[name], X_val, y_val, threshold=threshold
-        )
+        validation_metrics[name] = evaluate_model(model, X_val, y_val, threshold=threshold)
         selection_metrics[name] = {
             **validation_metrics[name],
             "precision": float(precision_score(y_val, probabilities >= threshold)),
@@ -403,8 +430,10 @@ def train_production_model(
     for name, model in final_models.items():
         threshold = validation_metrics[name]["selected_threshold"]
         model_metrics[name] = {
-            "cv": cv_results[name],
+            # Blend weights are selected on validation, not measured by base-model CV.
+            **({"cv": cv_results[name]} if name in cv_results else {}),
             **({"tuning": tuning_metadata[name]} if tuning_metadata.get(name) else {}),
+            **({"ensemble": ensemble_candidates[name]} if name in ensemble_candidates else {}),
             "validation": validation_metrics[name],
             "test": evaluate_model(model, X_test, y_test, threshold=threshold),
         }
@@ -426,7 +455,8 @@ def train_production_model(
         "feature_names": FEATURE_NAMES,
         "selected_model": selected_name,
         "selection_method": (
-            f"{CV_FOLDS}-fold_cv_tuning_then_validation_max_precision_at_recall_"
+            f"{CV_FOLDS}-fold_cv_tuning_then_single_models_and_mlp_lightgbm_blends_"
+            "validation_max_precision_at_recall_"
             f"{minimum_recall}_then_holdout_test"
         ),
         "minimum_validation_recall": minimum_recall,
@@ -434,6 +464,12 @@ def train_production_model(
         "calibration": "isotonic_cv3",
         "tuned_models": sorted(tune_targets),
         "lightgbm_available": HAS_LIGHTGBM,
+        "ensemble_candidates": ensemble_candidates,
+        **(
+            {"ensemble": ensemble_candidates[selected_name]}
+            if selected_name in ensemble_candidates
+            else {}
+        ),
         "metrics": model_metrics,
         "sklearn_version": sklearn.__version__,
     }
@@ -444,6 +480,8 @@ def train_production_model(
     )
     artifact = {
         "schema_version": 2,
+        # If a blend won validation, this is the ProbabilityEnsemble itself,
+        # including both fitted members. RiskModel.load_artifact restores it.
         "model": final_models[selected_name],
         "feature_names": FEATURE_NAMES,
         "default_values": X_train.median(numeric_only=True).to_dict(),
@@ -472,6 +510,16 @@ def write_model_card(path, metadata):
         if cv
         else "not measured for this ensemble; selected on validation"
     )
+    ensemble_note = ""
+    if ensemble := metadata.get("ensemble"):
+        ensemble_note = (
+            "\n## Probability Ensemble\n\n"
+            f"- Members: {', '.join(ensemble.get('members', ['mlp', 'lightgbm']))}\n"
+            f"- MLP weight: {ensemble['mlp_weight']}\n"
+            f"- LightGBM weight: {ensemble['lightgbm_weight']}\n"
+            "- Members fitted and calibrated on training data; blend weight and threshold "
+            "selected on validation.\n"
+        )
     optimization_note = ""
     if metadata.get("optimization"):
         optimization_note = """
@@ -531,6 +579,7 @@ healthcare AI prototype. It is not a diagnostic medical device.
 - Threshold (chosen on validation): {test["selected_threshold"]}
 - Test F1 at that threshold: {test["f1"]}
 - Test precision / recall: {test["precision"]} / {test["recall"]}
+{ensemble_note}
 {optimization_note}
 """.rstrip()
         + "\n",

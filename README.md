@@ -126,6 +126,18 @@ Use Python 3.11 in `.venv` and Node.js 22 or later. The existing environment fro
 The dataset is downloaded from the [UCI BRFSS mirror](https://archive.ics.uci.edu/dataset/891/cdc+diabetes+health+indicators)
 to `data/train/diabetes_binary_health_indicators_BRFSS2015.csv`. Model outputs go to `artifacts/`.
 Both default paths are based on the project directory.
+`train_production_model()` trains and calibrates the single-model candidates, then
+compares MLP + LightGBM probability blends with MLP weights 0.75, 0.5 and 0.25 when
+both dependencies are available. Validation selects the model, blend weight and
+threshold before test scoring. If a blend wins, `joblib.dump()` saves the actual
+`ProbabilityEnsemble`, including both fitted members, in `risk_model.joblib`.
+`metrics.json` records every blend's weights and scores; the model card includes
+the selected blend. This is a new training search, not a reconstruction of the
+historical six-configuration LightGBM experiment behind the checked-in artifact.
+The default acceptance targets remain recall >= 0.8 and precision >= 0.5. If no
+candidate meets both, training raises and leaves existing artifacts unchanged;
+these targets are configurable with `--minimum-recall` and `--minimum-precision`.
+
 Application startup requires a trained model at `MODEL_ARTIFACT_PATH` (default:
 `artifacts/risk_model.joblib`). A missing model produces an initialization error;
 the application does not train a replacement from demo data.

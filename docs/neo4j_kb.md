@@ -2,7 +2,7 @@
 
 Neo4j là nguồn sự thật của tri thức; `artifacts/kb_diabet.cypher` là bản seed trong Git (CI nạp file này). Ứng dụng, đánh giá RAG, kiểm thử tích hợp và báo cáo truy vấn dữ liệu trong Neo4j.
 
-KB gồm: nguồn trong [data/corpus/sources.json](../data/corpus/sources.json) (web + PDF tiếng Việt: Bộ Y tế, Vinmec, WHO), các đoạn bằng chứng tự động trích và chia đoạn, và thực thể/quan hệ tuyển chọn thủ công lưu trong Neo4j. Mỗi quan hệ mang `evidence_ids` trỏ tới đoạn bằng chứng.
+KB gồm: nguồn trong [data/corpus/sources.json](../data/corpus/sources.json) (web + PDF tiếng Việt và tiếng Anh: Bộ Y tế, Vinmec, WHO), các đoạn bằng chứng tự động trích và chia đoạn, và thực thể/quan hệ tuyển chọn thủ công lưu trong Neo4j. Mỗi quan hệ mang `evidence_ids` trỏ tới đoạn bằng chứng.
 
 ID đoạn bằng chứng ổn định theo nội dung: `ev-<nguồn>-<8 ký tự sha256 của văn bản đã chuẩn hóa khoảng trắng>` (`evidence_id` trong [tools/neo4j_kb.py](../tools/neo4j_kb.py)). Trang nguồn thêm hoặc bớt đoạn khác không làm đổi ID của đoạn còn nguyên.
 
@@ -12,7 +12,7 @@ ID đoạn bằng chứng ổn định theo nội dung: `ev-<nguồn>-<8 ký t�
 |-----|------|------------------|
 | Thực thể | `:Entity` + `:Condition` / `:RiskFactor` / `:Test` / `:Intervention` | `id`, `name`, `description`, `key` (tên đặc trưng của mô hình: `BMI`, `HighBP`, `Age`…; riêng `glucose` không phải đầu vào của mô hình) |
 | Bằng chứng | `:Evidence` | `id`, `text`, `section` |
-| Nguồn | `:Source` | `id`, `title`, `publisher`, `year`, `url` |
+| Nguồn | `:Source` | `id`, `title`, `publisher`, `year`, `url`, `lang` (`vi` hoặc `en`) |
 
 Quan hệ giữa các thực thể: `INCREASES_RISK_OF`, `DIAGNOSES`, `REDUCES_RISK_OF`, `ADDRESSES` (can thiệp → yếu tố nguy cơ), `SHOULD_TEST_WITH`. Mỗi quan hệ mang `evidence_ids`; mỗi `Evidence` có `(:Evidence)-[:FROM]->(:Source)`. Nhờ vậy mọi khẳng định truy vấn ra đều đi kèm trích dẫn.
 

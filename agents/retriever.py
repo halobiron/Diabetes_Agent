@@ -38,6 +38,10 @@ BROAD_QUERY = (
 ANSWER_PASSAGES = 3
 ANSWER_CHARS = 320
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+|\s+(?=-\s)")
+# Answers are written in Vietnamese; a passage from a source in another language is quoted as is
+# (the system does not translate medical text) and marked so the reader knows.
+ANSWER_LANGUAGE = "vi"
+LANGUAGE_NAMES = {"vi": "tiếng Việt", "en": "tiếng Anh"}
 NO_ANSWER = (
     "Tôi không tìm thấy nội dung phù hợp trong cơ sở tri thức về đái tháo đường để trả lời "
     "câu hỏi này. Bạn có thể hỏi về triệu chứng, chẩn đoán, xét nghiệm, yếu tố nguy cơ, "
@@ -57,6 +61,17 @@ DOSING_PATTERN = re.compile(
 def is_dosing_text(text):
     """True when a passage contains medication-dose instructions."""
     return bool(DOSING_PATTERN.search(text or ""))
+
+
+def source_language_note(item):
+    """Note such as "(nguồn tiếng Anh) " for a passage not in the answer language, else "".
+
+    Passages with an unknown language (KB loaded before `lang` was stored) get no note.
+    """
+    lang = item.get("lang")
+    if not lang or lang == ANSWER_LANGUAGE:
+        return ""
+    return f"(nguồn {LANGUAGE_NAMES.get(lang, lang)}) "
 
 
 def excerpt(text, limit=ANSWER_CHARS):
@@ -305,7 +320,7 @@ class RetrievalAgent:
             text = focused_excerpt(
                 item["text"], question_vector, self._sentence_embedder(item["evidence_id"])
             )
-            lines.append(f"- {text} [{number}]")
+            lines.append(f"- {source_language_note(item)}{text} [{number}]")
         if status == "limited":
             lines.append("(Bằng chứng tìm được còn hạn chế; hãy hỏi bác sĩ để được tư vấn thêm.)")
         answer = chr(10).join(lines)
@@ -329,6 +344,7 @@ class RetrievalAgent:
             "publisher": item.get("publisher"),
             "year": item.get("year"),
             "url": item.get("url"),
+            "lang": item.get("lang"),
         }
 
     def _risk_factors(self, patient_data, feature_explanation):

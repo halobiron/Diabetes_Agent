@@ -8,6 +8,8 @@ RELATION_TYPES = {
     "ADDRESSES",
     "SHOULD_TEST_WITH",
 }
+# Languages of the corpus. Each needs its own cleaning rules in scripts/collect_corpus.py.
+SOURCE_LANGUAGES = {"vi", "en"}
 
 
 class KnowledgeBaseError(ValueError):
@@ -28,6 +30,10 @@ def validate_kb(kb):
     entity_ids = ids_of(kb.get("entities", []), "entity")
     evidence_ids = ids_of(kb.get("evidence", []), "evidence")
 
+    for source in kb.get("sources", []):
+        # `lang` is optional so a KB exported before it existed still validates.
+        if source.get("lang") is not None and source["lang"] not in SOURCE_LANGUAGES:
+            errors.append(f"source {source.get('id')}: unsupported lang {source['lang']}")
     for entity in kb.get("entities", []):
         if entity.get("label") not in ENTITY_LABELS:
             errors.append(f"entity {entity.get('id')}: unknown label {entity.get('label')}")
@@ -134,7 +140,8 @@ def to_cypher(kb):
         out.append(
             f"MERGE (s:Source {{id: {_cy(item['id'])}}}) SET s.title = {_cy(item.get('title'))}, "
             f"s.publisher = {_cy(item.get('publisher'))}, s.year = {_cy(item.get('year'))}, "
-            f"s.url = {_cy(item.get('url'))}, s.kb_version = {version};"
+            f"s.url = {_cy(item.get('url'))}, s.lang = {_cy(item.get('lang'))}, "
+            f"s.kb_version = {version};"
         )
 
     out += ["", "// --- Entities (conditions, risk factors, tests, interventions) ---"]
@@ -209,7 +216,7 @@ class KnowledgeGraph:
         self._run(
             "UNWIND $rows AS row MERGE (s:Source {id: row.id}) "
             "SET s.title = row.title, s.publisher = row.publisher, s.year = row.year, "
-            "s.url = row.url, s.kb_version = $version",
+            "s.url = row.url, s.lang = row.lang, s.kb_version = $version",
             rows=kb["sources"],
             version=version,
         )
@@ -265,14 +272,14 @@ class KnowledgeGraph:
             "MATCH (e:Evidence)-[:FROM]->(s:Source) "
             "RETURN e.id AS evidence_id, e.text AS text, e.section AS section, "
             "s.id AS source_id, s.title AS source_title, s.publisher AS publisher, "
-            "s.year AS year, s.url AS url ORDER BY evidence_id"
+            "s.year AS year, s.url AS url, s.lang AS lang ORDER BY evidence_id"
         )
 
     def export_kb(self):
         """Read the current KB in one query for evaluation, reports and Cypher export."""
         row = self._run(
             "CALL () { MATCH (s:Source) WITH s ORDER BY s.id "
-            "RETURN collect(s { .id, .title, .publisher, .year, .url }) AS sources, "
+            "RETURN collect(s { .id, .title, .publisher, .year, .url, .lang }) AS sources, "
             "collect(DISTINCT s.kb_version) AS versions } "
             "CALL () { MATCH (n:Entity) WITH n ORDER BY n.id "
             "RETURN collect(n { .id, .name, .description, .key, .aliases, "
@@ -317,7 +324,7 @@ class KnowledgeGraph:
             "RETURN type(r) AS relation, outgoing, b.id AS other_id, b.name AS other_name, "
             "e.id AS evidence_id, e.text AS evidence, e.section AS section, "
             "s.id AS source_id, s.title AS source_title, s.publisher AS publisher, "
-            "s.year AS year, s.url AS url "
+            "s.year AS year, s.url AS url, s.lang AS lang "
             "ORDER BY relation, other_name, evidence_id LIMIT $limit",
             id=entity_id,
             limit=limit,
@@ -366,7 +373,8 @@ class KnowledgeGraph:
             "MATCH (e:Evidence {id: evidence_id})-[:FROM]->(s:Source) "
             "RETURN f.id AS risk_factor, f.key AS factor_key, x.id AS support_id, x.name AS support_name, "
             "labels(x) AS support_labels, type(r) AS relation, e.id AS evidence_id, "
-            "e.text AS evidence, s.id AS source_id, s.title AS source_title, s.url AS url "
+            "e.text AS evidence, s.id AS source_id, s.title AS source_title, s.url AS url, "
+            "s.lang AS lang "
             "ORDER BY risk_factor, support_name LIMIT $limit",
             values=list(values),
             limit=limit,

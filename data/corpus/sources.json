@@ -1,5 +1,5 @@
 {
-  "description": "Danh sách nguồn tài liệu y khoa về đái tháo đường dùng cho demo (tập nhỏ). Thêm/bớt nguồn ở đây rồi chạy: python scripts/collect_corpus.py",
+  "description": "Danh sách nguồn tài liệu y khoa về đái tháo đường dùng cho demo (tập nhỏ). Thêm/bớt nguồn ở đây rồi chạy: python scripts/collect_corpus.py. Nguồn có pdf_file được đọc từ PDF cục bộ (tạo bằng scripts/export_corpus_pdf.py) thay vì tải và phân tích HTML; pdf_layout: plain (mặc định, văn bản hành chính) hoặc article (PDF xuất từ web, có tiêu đề theo cỡ chữ).",
   "sources": [
     {
       "id": "moh-qt-2017",
@@ -55,7 +55,9 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/phan-biet-chi-tiet-tieu-duong-type-1-va-type-2-theo-huong-dan-cua-bo-y-te-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/phan-biet-chi-tiet-tieu-duong-type-1-va-type-2-theo-huong-dan-cua-bo-y-te-vi",
+      "pdf_file": "data/corpus/pdf/vinmec-phan-biet-type1-2.pdf",
+      "pdf_layout": "article"
     },
     {
       "id": "vinmec-hieu-biet-t2-p1",
@@ -64,7 +66,9 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/hieu-biet-ve-dai-thao-duong-type-2-phan-1-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/hieu-biet-ve-dai-thao-duong-type-2-phan-1-vi",
+      "pdf_file": "data/corpus/pdf/vinmec-hieu-biet-t2-p1.pdf",
+      "pdf_layout": "article"
     },
     {
       "id": "vinmec-tam-soat",
@@ -73,7 +77,9 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/tam-soat-dai-thao-duong-la-gi-va-vi-sao-phai-tam-soat-dai-thao-duong-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/tam-soat-dai-thao-duong-la-gi-va-vi-sao-phai-tam-soat-dai-thao-duong-vi",
+      "pdf_file": "data/corpus/pdf/vinmec-tam-soat.pdf",
+      "pdf_layout": "article"
     },
     {
       "id": "vinmec-phong-ngua-tien-dtd",
@@ -82,7 +88,9 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/phat-hien-va-phong-ngua-tien-dai-thao-duong-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/phat-hien-va-phong-ngua-tien-dai-thao-duong-vi",
+      "pdf_file": "data/corpus/pdf/vinmec-phong-ngua-tien-dtd.pdf",
+      "pdf_layout": "article"
     },
     {
       "id": "vinmec-tien-dtd-tien-trien",

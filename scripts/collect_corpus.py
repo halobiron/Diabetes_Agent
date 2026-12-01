@@ -20,8 +20,11 @@ import datetime
 import json
 import re
 import sys
+import unicodedata
 import urllib.parse
+from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import requests
 from bs4 import BeautifulSoup
@@ -29,6 +32,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core.config import get_settings  # noqa: E402
 from tools.neo4j_kb import (  # noqa: E402
+    SOURCE_LANGUAGES,
     KnowledgeBaseError,
     KnowledgeGraph,
     create_driver,
@@ -47,20 +51,90 @@ TIMEOUT = 60
 MIN_CHARS = 150  # đoạn ngắn hơn sẽ được gộp vào đoạn kế
 TARGET_CHARS = 700  # độ dài đoạn mong muốn
 MAX_CHARS = 1100  # đoạn dài hơn sẽ bị tách theo câu
+NOISE_MAX_CHARS = 220  # chỉ coi là quảng cáo/điều hướng khi đoạn ngắn hơn mức này
+LANGUAGE_SAMPLE_CHARS = 20000  # độ dài văn bản dùng để kiểm tra ngôn ngữ của nguồn
 
-# Dòng quảng cáo / điều hướng của trang web, loại bỏ khỏi nội dung.
-NOISE_LINE = re.compile(
-    r"(đặt lịch|đặt hẹn|hotline|liên hệ|xem thêm|bài viết liên quan|tải app|fanpage|"
-    r"gói (khám|tầm soát)|vinmec (là|có|cung cấp)|trung tâm tiêm chủng|follow|subscribe|"
-    r"share (this|on)|cookie|read more|related (articles|topics)|"
-    r"bài viết (này )?được (viết|tham vấn|tư vấn)|tham vấn chuyên môn|tư vấn chuyên môn)",
-    re.IGNORECASE,
+
+class Rules(NamedTuple):
+    """Luật làm sạch của một ngôn ngữ. Mỗi mã trong SOURCE_LANGUAGES phải có mục trong RULES."""
+
+    noise: re.Pattern  # dòng quảng cáo / điều hướng của trang web (chỉ bỏ dòng ngắn)
+    end: re.Pattern  # mở đầu phần cuối bài (tài liệu tham khảo, kêu gọi đặt lịch...)
+    promo: re.Pattern  # câu quảng cáo dịch vụ hoặc tiểu sử tác giả: bỏ từng câu
+    boilerplate: re.Pattern | None = None  # phần đầu văn bản hành chính, bỏ khỏi đoạn
+
+
+def _alternatives(*parts):
+    return re.compile("(" + "|".join(parts) + ")", re.IGNORECASE)
+
+
+# Thành phần tiếng Anh vốn đã áp dụng cho mọi nguồn (trang tiếng Việt cũng có "Follow", "Cookie").
+_COMMON_NOISE = (
+    r"follow",
+    r"subscribe",
+    r"share (this|on)",
+    r"cookie",
+    r"read more",
+    r"related (articles|topics)",
 )
-# Từ khóa đánh dấu phần cuối bài (tài liệu tham khảo, kêu gọi đặt lịch...).
-END_MARKERS = re.compile(
-    r"^(tài liệu tham khảo|nguồn tham khảo|nguồn:|references?|để đặt lịch)",
-    re.IGNORECASE,
-)
+
+RULES = {
+    "vi": Rules(
+        noise=_alternatives(
+            r"đặt lịch",
+            r"đặt hẹn",
+            r"hotline",
+            r"liên hệ",
+            r"xem thêm",
+            r"bài viết liên quan",
+            r"tải app",
+            r"fanpage",
+            r"gói (khám|tầm soát)",
+            r"vinmec (là|có|cung cấp)",
+            r"trung tâm tiêm chủng",
+            r"bài viết (này )?được (viết|tham vấn|tư vấn)",
+            r"tham vấn chuyên môn",
+            r"tư vấn chuyên môn",
+            *_COMMON_NOISE,
+        ),
+        end=re.compile(
+            r"^(tài liệu tham khảo|nguồn tham khảo|nguồn:|references?|để đặt lịch)", re.IGNORECASE
+        ),
+        promo=_alternatives(
+            r"vinmec",
+            r"gói (sàng lọc|khám|dịch vụ)",
+            r"(thạc sĩ|tiến sĩ|ths|ts)\.?\s*,?\s*(bác sĩ|bs)",
+            r"bài viết (được )?(bởi|tham khảo)",
+            r"kinh nghiệm (trong|làm việc)",
+            r"hội thảo trong",
+            r"thảo dược",
+            r"sản phẩm hỗ trợ kiểm soát",
+        ),
+        boilerplate=re.compile(
+            r"CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\s*Độc lập\s*-\s*Tự do\s*-\s*Hạnh phúc\s*"
+        ),
+    ),
+    "en": Rules(
+        noise=_alternatives(
+            r"newsletter",
+            r"advertisement",
+            r"all rights reserved",
+            r"privacy policy",
+            r"terms of (use|service)",
+            r"copyright",
+            "©",
+            *_COMMON_NOISE,
+        ),
+        end=re.compile(r"^(references?|further reading|bibliography|see also)\b", re.IGNORECASE),
+        promo=_alternatives(
+            r"medically reviewed by",
+            r"written by",
+            r"about the authors?",
+            r"board-certified",
+        ),
+    ),
+}
+assert set(RULES) == SOURCE_LANGUAGES, "mỗi ngôn ngữ nguồn cần một bộ luật làm sạch"
 
 
 def fetch(url, cache_name, binary=False):
@@ -83,8 +157,34 @@ def fetch(url, cache_name, binary=False):
     return response.text
 
 
+# Ligature PDF hay sinh ra khi trích văn bản; chỉ đổi các ký tự này vì NFKC còn đổi cả ½ thành 1⁄2
+# và … thành ..., làm sai nội dung y khoa.
+LIGATURES = str.maketrans(
+    {
+        "\ufb00": "ff",
+        "\ufb01": "fi",
+        "\ufb02": "fl",
+        "\ufb03": "ffi",
+        "\ufb04": "ffl",
+        "\ufb05": "st",
+        "\ufb06": "st",
+        "\u00a0": " ",
+        "\u00ad": None,
+        "\u200b": None,
+        "\ufeff": None,
+    }
+)
+
+
 def clean_text(text):
-    text = text.replace(" ", " ").replace("​", "")
+    """Đưa văn bản về một dạng Unicode duy nhất trước khi lọc và chia đoạn.
+
+    Chữ có dấu tách rời (NFD) được ghép lại (NFC) và ligature PDF được tách ra, nên regex lọc
+    nội dung, so khớp thuật ngữ và sha256 của ID đoạn không phụ thuộc vào cách từng nguồn mã hóa.
+    Văn bản đã ở dạng NFC không có ligature (toàn bộ corpus hiện tại) không đổi, nên ID đoạn hiện
+    có được giữ nguyên.
+    """
+    text = unicodedata.normalize("NFC", text).translate(LIGATURES)
     text = re.sub(r"[ \t]+", " ", text)
     return text.strip()
 
@@ -151,15 +251,156 @@ def merge_lists(blocks):
     return merged
 
 
-def pdf_blocks(data):
+PDF_LAYOUTS = ("plain", "article")
+# Bố cục "article" (PDF xuất từ một trang web, xem scripts/export_corpus_pdf.py): tiêu đề lớn hơn
+# chữ thân bài, chân trang và ghi chú nhỏ hơn, đoạn văn kết thúc bằng dòng ngắn.
+HEADING_RATIO = 1.15  # dòng có cỡ chữ từ 115% cỡ thân bài trở lên là tiêu đề
+SMALL_RATIO = 0.95  # dòng nhỏ hơn 95% cỡ thân bài là chân trang / ghi chú, bỏ qua
+EDGE_LINES = 2  # chân trang / đầu trang chỉ được tìm trong số dòng đầu và cuối mỗi trang
+SHORT_LINE_RATIO = (
+    0.75  # dòng ngắn hơn 75% độ dài dòng đầy (phân vị 90) và kết thúc câu là hết đoạn
+)
+PARAGRAPH_END = re.compile(r"[.!?:;…][\"')\]]?$")
+
+
+def pdf_page_lines(page):
+    """Các dòng của một trang PDF dưới dạng (văn bản đã làm sạch, cỡ chữ chiếm đa số của dòng).
+
+    Văn bản giống `extract_text()`; `visitor_text` cho thêm cỡ chữ từng đoạn. Trong PDF xuất từ
+    HTML, dấu gạch nối "-" được trích ra thành gạch nối mềm (U+00AD) nên đổi lại thành "-"
+    (nếu để `clean_text` xóa, "HDL-C" sẽ thành "HDLC").
+    """
+    pieces = []
+
+    def visit(text, _cm, _tm, _font, size):
+        if text:
+            pieces.append((text.replace("­", "-"), size))
+
+    page.extract_text(visitor_text=visit)
+    full = "".join(text for text, _ in pieces)
+    char_sizes = [size for text, size in pieces for _ in text]
+    lines, offset = [], 0
+    for raw in full.split("\n"):
+        sizes = [s for c, s in zip(raw, char_sizes[offset : offset + len(raw)]) if not c.isspace()]
+        offset += len(raw) + 1
+        size = max(set(sizes), key=sizes.count) if sizes else None
+        lines.append((clean_text(raw), size))
+    return lines
+
+
+def repeated_edge_lines(pages):
+    """Chỉ số các dòng đầu/cuối trang lặp lại (bỏ chữ số) ở ít nhất nửa số trang: chân trang, số trang.
+
+    Chỉ xét dòng nằm sát mép trang để câu ngắn lặp lại ngẫu nhiên trong thân bài không bị xóa.
+    """
+    if len(pages) < 2:
+        return [set() for _ in pages]
+
+    def edges(lines):
+        filled = [i for i, (text, _) in enumerate(lines) if text]
+        if len(filled) <= 2 * EDGE_LINES:
+            return []  # trang quá ngắn: không phân biệt được chân trang với nội dung
+        return filled[:EDGE_LINES] + filled[-EDGE_LINES:]
+
+    key = lambda text: re.sub(r"\d+", "#", text)  # noqa: E731
+    seen = {}
+    for lines in pages:
+        for k in {key(lines[i][0]) for i in edges(lines)}:
+            seen[k] = seen.get(k, 0) + 1
+    needed = max(2, len(pages) / 2)
+    return [{i for i in edges(lines) if seen[key(lines[i][0])] >= needed} for lines in pages]
+
+
+def join_wrapped(lines):
+    """Nối các dòng của một đoạn; dòng bị ngắt sau dấu gạch nối ("middle-" / "income") nối liền."""
+    text = ""
+    for line in lines:
+        if text.endswith("-") and text[-2:-1].isalpha() and line[:1].islower():
+            text += line
+        else:
+            text = f"{text} {line}" if text else line
+    return text
+
+
+def pdf_article_blocks(pages, rules=None):
+    """Khối (kind, text) của PDF dạng bài viết: tiêu đề theo cỡ chữ, bỏ chân trang, tách đoạn.
+
+    Dòng quảng cáo hoặc mốc cuối bài (theo `rules` của ngôn ngữ) luôn mở đầu một đoạn mới, nếu không
+    dòng ghi tác giả (không có dấu chấm cuối) dính vào đoạn kế và cả hai bị bỏ cùng nhau.
+    """
+    sizes = {}
+    for lines in pages:
+        for text, size in lines:
+            if size:
+                sizes[size] = sizes.get(size, 0) + len(text)
+    if not sizes:
+        return []
+    body = max(sizes, key=sizes.get)
+    lengths = sorted(len(t) for lines in pages for t, s in lines if t and s == body)
+    full_line = lengths[int(0.9 * (len(lengths) - 1))] if lengths else 0
+    repeated = repeated_edge_lines(pages)
+
+    blocks, paragraph, heading, heading_size = [], [], [], []
+    boilerplate = False  # đoạn đang gom bắt đầu bằng dòng quảng cáo / mốc cuối bài
+
+    def flush_paragraph():
+        nonlocal boilerplate
+        if paragraph:
+            blocks.append(("p", join_wrapped(paragraph)))
+            paragraph.clear()
+        boilerplate = False
+
+    def flush_heading():
+        if heading:
+            blocks.append(("h", " ".join(heading)))
+            heading.clear()
+            heading_size.clear()
+
+    for number, lines in enumerate(pages):
+        for index, (text, size) in enumerate(lines):
+            if not text or index in repeated[number] or size is None:
+                continue
+            if size < body * SMALL_RATIO or re.fullmatch(r"[_\-\d\s]+", text):
+                continue
+            if size >= body * HEADING_RATIO:
+                flush_paragraph()
+                if heading_size and heading_size[0] != size:
+                    flush_heading()  # tiêu đề cấp khác (vd tiêu đề bài rồi tới mục 1) là khối riêng
+                heading.append(text)
+                heading_size[:] = [size]
+                continue
+            flush_heading()
+            if rules and (rules.end.match(text) or is_noise(text, rules)):
+                flush_paragraph()
+                boilerplate = True
+            paragraph.append(text)
+            short = len(text) < SHORT_LINE_RATIO * full_line
+            # Đoạn quảng cáo thường không có dấu chấm cuối: dòng ngắn là đủ để kết thúc.
+            if short and (boilerplate or PARAGRAPH_END.search(text)):
+                flush_paragraph()
+    flush_heading()
+    flush_paragraph()
+    return blocks
+
+
+def pdf_blocks(data, layout="plain", rules=None):
+    """Khối (kind, text) của một PDF. `layout`: "plain" (văn bản hành chính, chỉ có đoạn văn) hoặc
+    "article" (PDF xuất từ web: có tiêu đề theo cỡ chữ, chân trang, ghi chú nhỏ).
+    `rules`: bộ luật làm sạch của ngôn ngữ nguồn, chỉ dùng cho "article"."""
+    import logging
     from io import BytesIO
 
     from pypdf import PdfReader
 
+    if layout not in PDF_LAYOUTS:
+        raise ValueError(f"pdf_layout {layout!r} không hợp lệ (có: {', '.join(PDF_LAYOUTS)})")
+    logging.getLogger("pypdf").setLevel(logging.ERROR)  # font nhúng sinh nhiều cảnh báo vô hại
     reader = PdfReader(BytesIO(data))
+    if layout == "article":
+        return pdf_article_blocks([pdf_page_lines(page) for page in reader.pages], rules)
     blocks = []
     for page in reader.pages:
-        raw = page.extract_text() or ""
+        raw = (page.extract_text() or "").replace("­", "-")
         # PDF ngắt dòng cứng: nối các dòng thuộc cùng một đoạn.
         paragraph = []
         for line in raw.splitlines():
@@ -193,40 +434,37 @@ def split_long(text):
     return chunks
 
 
-# Câu quảng cáo dịch vụ hoặc tiểu sử tác giả: bỏ từng câu, giữ phần y khoa còn lại trong đoạn.
-PROMO_SENTENCE = re.compile(
-    r"(vinmec|gói (sàng lọc|khám|dịch vụ)|"
-    r"(thạc sĩ|tiến sĩ|ths|ts)\.?\s*,?\s*(bác sĩ|bs)|bài viết (được )?(bởi|tham khảo)|"
-    r"kinh nghiệm (trong|làm việc)|hội thảo trong|"
-    r"thảo dược|sản phẩm hỗ trợ kiểm soát)",
-    re.IGNORECASE,
-)
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+(?=[A-ZÀ-Ỹ0-9•\-])")
-HEADER_BOILERPLATE = re.compile(
-    r"CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\s*Độc lập\s*-\s*Tự do\s*-\s*Hạnh phúc\s*"
-)
 
 
-def strip_promo(text):
-    text = HEADER_BOILERPLATE.sub("", text)
-    kept = [x for x in SENTENCE_SPLIT.split(text) if not PROMO_SENTENCE.search(x)]
+def strip_promo(text, rules):
+    """Bỏ phần đầu hành chính và từng câu quảng cáo, giữ phần y khoa còn lại trong đoạn."""
+    if rules.boilerplate:
+        text = rules.boilerplate.sub("", text)
+    kept = [x for x in SENTENCE_SPLIT.split(text) if not rules.promo.search(x)]
     return " ".join(kept).strip()
 
 
-def to_passages(blocks):
-    """Gộp các khối thành passage kèm tên mục (heading gần nhất)."""
+def is_noise(text, rules):
+    """Dòng quảng cáo / điều hướng: khớp luật `noise` và đủ ngắn."""
+    return len(text) < NOISE_MAX_CHARS and bool(rules.noise.search(text))
+
+
+def to_passages(blocks, lang):
+    """Gộp các khối thành passage kèm tên mục (heading gần nhất), theo luật của ngôn ngữ `lang`."""
+    rules = RULES[lang]
     cleaned, section = [], ""
     for kind, text in blocks:
         if kind == "h":
-            if END_MARKERS.match(text.lower()):
+            if rules.end.match(text):
                 break
             section = text
             continue
-        if END_MARKERS.match(text.lower()):
+        if rules.end.match(text):
             break
-        if NOISE_LINE.search(text) and len(text) < 220:
+        if is_noise(text, rules):
             continue
-        text = strip_promo(text)
+        text = strip_promo(text, rules)
         if len(text) < 25:
             continue
         cleaned.append((section, text))
@@ -256,15 +494,61 @@ def to_passages(blocks):
     return result
 
 
+@lru_cache(maxsize=1)
+def language_detector():
+    """Bộ phát hiện ngôn ngữ chỉ xét các ngôn ngữ của corpus, nên kết quả ổn định giữa các lần chạy."""
+    from lingua import IsoCode639_1, LanguageDetectorBuilder
+
+    codes = [getattr(IsoCode639_1, code.upper()) for code in sorted(SOURCE_LANGUAGES)]
+    return LanguageDetectorBuilder.from_iso_codes_639_1(*codes).build()
+
+
+def detect_language(text):
+    """Mã ngôn ngữ ('vi', 'en') chiếm ưu thế trong `text`, hoặc None nếu không xác định được."""
+    language = language_detector().detect_language_of(text)
+    return language.iso_code_639_1.name.lower() if language else None
+
+
+def declared_language(source):
+    """`lang` khai báo trong sources.json; báo lỗi nếu thiếu hoặc chưa có luật làm sạch."""
+    declared = source.get("lang")
+    if declared not in SOURCE_LANGUAGES:
+        raise ValueError(
+            f"lang {declared!r} chưa hỗ trợ (có: {', '.join(sorted(SOURCE_LANGUAGES))})"
+        )
+    return declared
+
+
+def check_language(declared, passages):
+    """Báo lỗi nếu nội dung đã tải không phải ngôn ngữ khai báo.
+
+    Khai báo sai sẽ áp sai luật lọc và gắn nhãn sai ngôn ngữ trong câu trả lời, nên dừng thay vì nạp.
+    """
+    sample = "\n".join(text for _, text in passages)[:LANGUAGE_SAMPLE_CHARS]
+    detected = detect_language(sample)
+    if detected != declared:
+        raise ValueError(f"khai báo lang={declared} nhưng nội dung là {detected}")
+
+
 def process(source):
     cache_ext = "pdf" if source["type"] == "pdf" else "html"
     cache_name = f"{source['id']}.{cache_ext}"
-    if source["type"] == "pdf":
-        blocks = pdf_blocks(fetch(source["url"], cache_name, binary=True))
+    lang = declared_language(source)
+    layout = source.get("pdf_layout", "plain")
+    if source.get("pdf_file"):
+        # Trang web đã xuất thành PDF cục bộ: đọc PDF thay vì tải và phân tích HTML.
+        path = ROOT / source["pdf_file"]
+        if not path.is_file():
+            raise FileNotFoundError(f"{path} chưa có; chạy scripts/export_corpus_pdf.py để tạo")
+        blocks = pdf_blocks(path.read_bytes(), layout, RULES[lang])
+    elif source["type"] == "pdf":
+        blocks = pdf_blocks(fetch(source["url"], cache_name, binary=True), layout, RULES[lang])
     else:
         blocks = web_blocks(fetch(source["url"], cache_name), source.get("selector"))
+    passages = to_passages(blocks, lang)
+    check_language(lang, passages)
     evidence, seen = [], set()
-    for section, text in to_passages(blocks):
+    for section, text in passages:
         item_id = evidence_id(source["id"], text)
         if item_id in seen:  # đoạn trùng nội dung trong cùng nguồn
             continue
@@ -275,7 +559,7 @@ def process(source):
                 "source": source["id"],
                 "section": section or source["title"],
                 "text": text,
-                "lang": source["lang"],
+                "lang": lang,
             }
         )
     return evidence
@@ -350,7 +634,7 @@ def main():
         kb = {
             "version": "corpus-" + datetime.date.today().isoformat(),
             "sources": [
-                {k: s[k] for k in ("id", "title", "publisher", "year", "url") if k in s}
+                {k: s[k] for k in ("id", "title", "publisher", "year", "url", "lang") if k in s}
                 for s in sources
             ],
             "entities": current["entities"],

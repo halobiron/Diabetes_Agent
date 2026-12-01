@@ -15,6 +15,7 @@ TRAIL_PASSAGE_FIELDS = (
     "publisher",
     "year",
     "url",
+    "lang",
     "relevance",
     "supports",
 )

@@ -3,7 +3,7 @@ import os
 from openai import OpenAI
 
 from agents.llm_context import supplied_features, supplied_inputs, unknown_inputs_instruction
-from agents.retriever import evidence_status, excerpt
+from agents.retriever import evidence_status, excerpt, source_language_note
 from memory.context import describe_memory
 from tools.vietnamese import ESCALATION_LABELS, feature_label
 
@@ -110,7 +110,7 @@ class RecommendationAgent:
             )
 
         points = " ".join(
-            f"{excerpt(item['text'], 260)} [{number}]"
+            f"{source_language_note(item)}{excerpt(item['text'], 260)} [{number}]"
             for number, item in enumerate(retrieved_context, 1)
         )
         note = f" Bằng chứng hướng dẫn: {points}"
@@ -122,7 +122,8 @@ class RecommendationAgent:
         if not retrieved_context:
             return "(chưa truy xuất được bằng chứng)"
         return "\n".join(
-            f"[{number}] {excerpt(item['text'], 700)} ({item['source_title']}, {item.get('year')})"
+            f"[{number}] {source_language_note(item)}{excerpt(item['text'], 700)}"
+            f" ({item['source_title']}, {item.get('year')})"
             for number, item in enumerate(retrieved_context, 1)
         )
 

@@ -1,0 +1,2 @@
+# Optional PDF export dependency; corpus parsing uses the main requirements.txt.
+PyMuPDF>=1.23
