@@ -8,13 +8,14 @@ KB được xây từ 12 tài liệu y khoa tiếng Việt (Quyết định 3798
 
 | Thành phần | Số lượng | Lưu ở đâu | Vai trò |
 |---|---|---|---|
-| Đoạn bằng chứng (`Evidence`) | 146 | Neo4j (vector giữ trong bộ nhớ) | Văn bản gốc để trích dẫn |
+| Đoạn bằng chứng (`Evidence`) | 148 | Neo4j (vector giữ trong bộ nhớ) | Văn bản gốc để trích dẫn |
 | Thực thể (`Entity`) | 20 | Neo4j | Bệnh, yếu tố nguy cơ, xét nghiệm, can thiệp |
 | Quan hệ | 35 | Neo4j | Nối thực thể với nhau, mỗi quan hệ trỏ về đoạn bằng chứng |
 | Nguồn (`Source`) | 12 | Neo4j | Tên, nhà xuất bản, năm, đường dẫn |
 
 Hai nơi lưu có hai việc khác nhau:
-- **Chỉ mục vector trong bộ nhớ:** 146 vector bge-m3 dựng lúc khởi động (dưới 1 giây trên GPU), tìm đoạn văn có nghĩa gần với câu hỏi bằng một phép nhân ma trận.
+- **Chỉ mục vector trong bộ nhớ:** 148 vector bge-m3 dựng lúc khởi động (dưới 1 giây trên GPU), tìm đoạn văn có nghĩa gần với câu hỏi bằng một phép nhân ma trận.
+- **Nguồn web, PDF và đa ngôn ngữ:** đoạn từ web và từ PDF (đã xuất từ web hoặc văn bản hành chính) cùng nằm trong một chỉ mục; bge-m3 là mô hình đa ngôn ngữ nên câu hỏi tiếng Việt vẫn tìm được đoạn tiếng Anh của WHO. Mỗi nguồn lưu `lang`; đoạn không phải tiếng Việt được đánh dấu "(nguồn tiếng Anh)" trong câu trả lời và bằng nhãn EN ở giao diện, nội dung không được dịch.
 - **Neo4j (đồ thị):** cho biết yếu tố nguy cơ nào dẫn tới can thiệp hay xét nghiệm nào, và đoạn bằng chứng nào chứng minh quan hệ đó.
 
 ## 2. Luồng truy xuất
@@ -23,7 +24,7 @@ Hai nơi lưu có hai việc khác nhau:
 Câu hỏi
   │ 1. nhúng bằng BAAI/bge-m3 (GPU: fp16, ~19 ms cả lượt hỏi)
   ▼
-Ma trận vector: độ tương đồng cosine với 146 đoạn
+Ma trận vector: độ tương đồng cosine với 148 đoạn
   │ 2. bỏ đoạn có điểm < 0.55 (chat; luồng bệnh nhân 0.5)
   ▼
 Đoạn còn lại ──────────────┐

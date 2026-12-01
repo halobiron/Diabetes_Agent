@@ -175,7 +175,7 @@ function EntityDetail({ graph, entityId, usedEvidence, onSelect }: { graph: KbGr
                               {usedEvidence.has(row.evidence_id) ? <p className="mb-1 text-xs font-semibold text-warning">Đã dùng cho bạn</p> : null}
                               <Markdown>{row.evidence}</Markdown>
                               <footer className="mt-1 text-xs text-muted">
-                                <CitationLink citation={{ evidence_id: row.evidence_id, text: row.evidence, source_title: row.source_title, publisher: row.publisher, year: row.year, url: row.url }} />
+                                <CitationLink citation={{ evidence_id: row.evidence_id, text: row.evidence, source_title: row.source_title, publisher: row.publisher, year: row.year, url: row.url, lang: row.lang }} />
                               </footer>
                             </blockquote>
                           </li>

@@ -1,10 +1,10 @@
 # Đánh giá truy xuất RAG, ngưỡng liên quan và độ trễ
 
-Kết quả đo ngày 09/11/2026 trên máy phát triển (Windows, CPU, không GPU), KB `corpus-2026-11-08` nạp trong Neo4j 5.26.32 (Docker). Số liệu thô: [retrieval_eval.json](retrieval_eval.json) (chạy lại ngày 11/11/2026 với bge-m3 và 28 câu, khớp mục 3c), [latency.json](latency.json). **Từ ngày 11/11/2026 model nhúng mặc định là `BAAI/bge-m3`** (mục 3c); số đo ở mục 3, 3b và 4 là của model cũ `paraphrase-multilingual-MiniLM-L12-v2`. Chạy lại bằng hai lệnh ở cuối tài liệu.
+Kết quả đo ngày 09/11/2026 trên máy phát triển (Windows, CPU, không GPU), KB `corpus-2026-11-08` (ngày 01/12/2026 KB được làm mới thành `corpus-2026-12-01`: 148 đoạn, 4 nguồn Vinmec đọc từ PDF, nguồn có `lang`) nạp trong Neo4j 5.26.32 (Docker). Số liệu thô: [retrieval_eval.json](retrieval_eval.json) (chạy lại ngày 01/12/2026 trên KB `corpus-2026-12-01` với bge-m3 và 28 câu; mọi chỉ số tổng hợp khớp mục 3c, điểm top-1 từng câu lệch tối đa 0,004), [latency.json](latency.json). **Từ ngày 11/11/2026 model nhúng mặc định là `BAAI/bge-m3`** (mục 3c); số đo ở mục 3, 3b và 4 là của model cũ `paraphrase-multilingual-MiniLM-L12-v2`. Chạy lại bằng hai lệnh ở cuối tài liệu.
 
 ## 1. Nạp lại KB vào Neo4j
 
-Lần đo ngày 09/11/2026, Neo4j chứa 20 thực thể, 146 đoạn bằng chứng, 35 quan hệ, 12 nguồn: **178 nút, 181 quan hệ**. Demo tích hợp `scripts/demo_step12.py --require-neo4j` (không gồm phần web) đạt **16/16 ca** với `kb_source=KnowledgeGraph`. Kết quả rút gọn: [neo4j_verification.json](neo4j_verification.json). Số liệu này thay cho lần xác minh ngày 03/11 trên bản KB cũ (21 đoạn).
+Lần đo ngày 01/12/2026 (KB `corpus-2026-12-01`), Neo4j chứa 20 thực thể, 148 đoạn bằng chứng, 35 quan hệ, 12 nguồn: **180 nút, 183 quan hệ**. Demo tích hợp `scripts/demo_step12.py --require-neo4j` (không gồm phần web) đạt **16/16 ca** với `kb_source=KnowledgeGraph`. Kết quả rút gọn: [neo4j_verification.json](neo4j_verification.json). Số liệu này thay cho lần đo ngày 09/11 (146 đoạn, 178 nút, 181 quan hệ) và lần xác minh ngày 03/11 trên bản KB cũ (21 đoạn).
 
 ## 2. Bộ câu hỏi đánh giá và cách gán nhãn
 
@@ -143,7 +143,7 @@ So từng câu: 15 câu tốt hơn, 1 câu kém hơn, 24 câu hoà. Mỗi hệ t
 - Mức tăng trên bộ có nhãn vì vậy nhiều khả năng đến từ nhãn từ khóa, không phải chất lượng thật.
 - Reranker còn thêm 40–80 ms trên GPU (fp16) và khoảng 4,9 s trên CPU cho 10 đoạn, nên không dùng được trên App Runner.
 
-**Bỏ Chroma ở RetrievalAgent.** KB chỉ có 146 đoạn, nên chỉ mục giờ là một ma trận numpy dựng lúc khởi động; tìm kiếm mất 0,15 ms. Không còn tham số `chroma_path`, tên collection theo hash hay logic dựng lại chỉ mục. MemoryAgent vẫn dùng Chroma để lưu hồ sơ ca bệnh lâu dài.
+**Bỏ Chroma ở RetrievalAgent.** KB chỉ có 148 đoạn, nên chỉ mục giờ là một ma trận numpy dựng lúc khởi động; tìm kiếm mất 0,15 ms. Không còn tham số `chroma_path`, tên collection theo hash hay logic dựng lại chỉ mục. MemoryAgent vẫn dùng Chroma để lưu hồ sơ ca bệnh lâu dài.
 
 **fp16 và CUDA graph** (`tools/semantic_embeddings.py`; CUDA graph đã gỡ sau đó, xem cuối mục):
 

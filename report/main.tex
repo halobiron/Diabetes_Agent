@@ -97,7 +97,7 @@ Hệ thống hỗ trợ sàng lọc nguy cơ tiểu đường bằng hai nhánh 
 
 Nhánh BRFSS đạt AUC 0,82663, precision 30,39\% và recall 80,0\% trên 50.736 hồ sơ kiểm tra. Nhánh triệu chứng được huấn luyện sau khi loại hồ sơ trùng, còn 251 hồ sơ khác nhau; với ngưỡng 0,5, precision đạt 88,89\%, recall 91,43\% và accuracy 86,27\% trên 51 hồ sơ holdout. Hai nguồn có đầu vào, nhãn và tỉ lệ ca dương khác nhau nên kết quả được đánh giá riêng. Ngưỡng triệu chứng được chấp nhận sau khi xem xét holdout; các số liệu này là so sánh hồi cứu, chưa phải xác nhận ngoài độc lập.
 
-Kho tri thức Neo4j gồm 20 thực thể, 35 quan hệ nghiệp vụ và 146 đoạn bằng chứng từ 12 nguồn. Truy xuất ngữ nghĩa kết hợp đồ thị đạt hit@3 0,929 trên 28 câu có nhãn; bộ 40 câu độc lập có 24 câu tìm được đoạn trả lời trực tiếp trong ba kết quả đầu theo chấm mù. Sáu luật an toàn được ưu tiên hơn dự đoán và policy Q-learning. Hệ thống đạt 220 kiểm thử backend; luồng nhập triệu chứng và lưu/đọc hồ sơ được kiểm tra trên desktop và mobile. Dữ liệu ngoài Việt Nam, bộ đánh giá nhỏ và việc chưa có thử nghiệm lâm sàng giới hạn khả năng suy rộng của nguyên mẫu.
+Kho tri thức Neo4j gồm 20 thực thể, 35 quan hệ nghiệp vụ và \capnhat{148 đoạn bằng chứng} từ 12 nguồn. Truy xuất ngữ nghĩa kết hợp đồ thị đạt hit@3 0,929 trên 28 câu có nhãn; bộ 40 câu độc lập có 24 câu tìm được đoạn trả lời trực tiếp trong ba kết quả đầu theo chấm mù. Sáu luật an toàn được ưu tiên hơn dự đoán và policy Q-learning. Hệ thống đạt 220 kiểm thử backend; luồng nhập triệu chứng và lưu/đọc hồ sơ được kiểm tra trên desktop và mobile. Dữ liệu ngoài Việt Nam, bộ đánh giá nhỏ và việc chưa có thử nghiệm lâm sàng giới hạn khả năng suy rộng của nguyên mẫu.
 
 \textbf{Từ khóa:} hệ đa agent; sàng lọc nguy cơ; MLP; Random Forest; Neo4j; RAG.
 \clearpage
@@ -158,7 +158,7 @@ Một công cụ hỗ trợ sàng lọc cần làm được bốn việc: \emph{
 Dự án hiện thực hóa sơ đồ do giảng viên đưa ra trên lớp (Hình~\ref{fig:arch}, Chương~3) thành một hệ thống chạy được đầu--cuối:
 \begin{itemize}[nosep]
 \item \textbf{DB $\rightarrow$ ML/DL $\rightarrow$ dự đoán, phân loại}: \capnhat{hai nhánh độc lập: tổ hợp MLP--LightGBM trên 253.680 hồ sơ BRFSS với 21 đặc trưng; Random Forest hiệu chuẩn trên 251 hồ sơ triệu chứng UCI không trùng với 16 đặc trưng}. Mỗi nhánh có artifact, ngưỡng và kết quả đánh giá riêng; đầu ra phân thành Thấp, Trung bình, Cao.
-\item \textbf{Web, sách $\rightarrow$ Neo4j KB $\rightarrow$ RAG}: đồ thị tri thức về ĐTĐ (20 thực thể, 35 quan hệ, \capnhat{146 đoạn bằng chứng từ 12 nguồn}) trên Neo4j; các đoạn bằng chứng được nhúng bằng \capnhat{\code{BAAI/bge-m3}} và tìm kiếm theo độ tương đồng \capnhat{cosine}, kết hợp với liên kết từ đồ thị.
+\item \textbf{Web, sách $\rightarrow$ Neo4j KB $\rightarrow$ RAG}: đồ thị tri thức về ĐTĐ (20 thực thể, 35 quan hệ, \capnhat{148 đoạn bằng chứng từ 12 nguồn}) trên Neo4j; các đoạn bằng chứng được nhúng bằng \capnhat{\code{BAAI/bge-m3}} và tìm kiếm theo độ tương đồng \capnhat{cosine}, kết hợp với liên kết từ đồ thị.
 \item \textbf{Reinforcement learning + rule $\rightarrow$ Agent}: chính sách Q-learning chọn bước hỗ trợ tiếp theo, luôn nằm dưới quyền ưu tiên của bộ luật an toàn.
 \item \textbf{Tư vấn, trợ giúp}: giải thích đặc trưng, khuyến nghị có trích dẫn nguồn, câu hỏi bổ sung theo mức ảnh hưởng, mô phỏng \emph{``nếu thay đổi''} \capnhat{và hỏi đáp tự do có trích dẫn trên KB}.
 \item \textbf{Code + Demo}: API FastAPI, giao diện web Next.js, bộ kiểm thử tự động.
@@ -270,7 +270,7 @@ Hình~\ref{fig:arch} vẽ lại sơ đồ của đề bài kèm thành phần hi
 \node[data] (db) {BRFSS · UCI triệu chứng\\253.680 · 251 hồ sơ};
 \node[box,right=of db] (dl) {Mô hình dự đoán\\MLP--LightGBM / RF};
 \node[box,right=of dl] (pred) {Dự đoán, phân loại\\xác suất · Thấp/TB/Cao};
-\node[data,below=1.6cm of db] (kb) {KB Neo4j\\20 thực thể · 35 quan hệ\\\capnhat{146 đoạn bằng chứng}};
+\node[data,below=1.6cm of db] (kb) {KB Neo4j\\20 thực thể · 35 quan hệ\\\capnhat{148 đoạn bằng chứng}};
 \node[box,right=of kb] (rag) {RAG\\\capnhat{bge-m3 + tìm cosine}\\+ liên kết đồ thị};
 \node[box,right=of rag] (ret) {RetrievalAgent};
 \node[box,below=1.4cm of rag,fill=blue!6] (orch) {\textbf{Orchestrator}\\điều phối, tổng hợp, \code{trace}};
@@ -385,7 +385,7 @@ Mỗi yêu cầu \code{POST /v1/predict} đi qua các bước sau (Hình~\ref{fi
 \midrule
 Học máy / học sâu & scikit-learn 1.6.1, LightGBM, PyTorch & PyTorch chỉ dùng khi huấn luyện MLP; suy luận bằng NumPy nên không cần torch khi chạy\\
 Knowledge Graph & Neo4j \cite{neo4j} & Nạp bằng \code{MERGE}; Compose khai báo \code{neo4j:5-community} (đã kiểm tra trên 5.26.32)\\
-Kho lịch sử & ChromaDB \cite{chroma} & \capnhat{\code{MemoryAgent} lưu các lần đánh giá, lọc metadata theo mã bệnh nhân để so sánh lịch sử; truy xuất bằng chứng dùng ma trận vector NumPy vì KB chỉ có 146 đoạn}\\
+Kho lịch sử & ChromaDB \cite{chroma} & \capnhat{\code{MemoryAgent} lưu các lần đánh giá, lọc metadata theo mã bệnh nhân để so sánh lịch sử; truy xuất bằng chứng dùng ma trận vector NumPy vì KB chỉ có 148 đoạn}\\
 Embedding & \capnhat{\code{BAAI/bge-m3} \cite{bgem3}, qua thư viện sentence-transformers} \cite{reimers2019} & Chuẩn hóa đơn vị nên cosine bằng tích vô hướng\capnhat{; chạy fp16 khi có GPU}\\
 LLM (tùy chọn) & OpenAI & Chỉ diễn đạt; thiếu khóa thì dùng mẫu câu\\
 Backend & FastAPI, Pydantic 2, Uvicorn & Xác thực Bearer tùy chọn; audit \code{logs/decisions.jsonl}\\
@@ -495,7 +495,7 @@ Một con số xác suất chưa đủ để tư vấn. Quanh mô hình, \code{R
 \subsection{Nguồn tri thức và đồ thị Neo4j}
 \khacpdf{Neo4j là nguồn sự thật của tri thức; bản seed \code{artifacts/kb_diabet.cypher} trong Git được xuất từ Neo4j và dùng để dựng lại cơ sở dữ liệu. Danh sách nguồn được cấu hình tại \code{data/corpus/sources.json}. Script \code{scripts/collect_corpus.py} thu thập web/PDF, chia đoạn bằng chứng với ID ổn định theo nội dung (băm SHA-256 của văn bản), đọc thực thể và quan hệ tuyển chọn từ Neo4j, kiểm tra mọi quan hệ còn bằng chứng rồi nạp bằng \code{MERGE}. Nội dung y khoa} \textbf{chưa được chuyên gia y khoa thẩm định}. \khacpdf{Ứng dụng, công cụ đánh giá RAG, kiểm thử tích hợp và notebook báo cáo đều đọc tri thức đã xử lý từ Neo4j.}
 
-Lược đồ gồm bốn nhãn thực thể (\code{Condition}, \code{RiskFactor}, \code{Test}, \code{Intervention}), nút \code{Evidence} và \code{Source}, và năm loại quan hệ: \code{INCREASES_RISK_OF}, \code{DIAGNOSES}, \code{REDUCES_RISK_OF}, \code{ADDRESSES}, \code{SHOULD_TEST_WITH}. Mỗi quan hệ mang \code{evidence_ids}; mỗi \code{Evidence} nối tới \code{Source} qua \code{FROM}, nên mọi khẳng định truy vấn ra đều đi kèm trích dẫn. Kết quả: 20 thực thể, 35 quan hệ nghiệp vụ, \capnhat{146 đoạn bằng chứng, 12 nguồn}; sau khi nạp, Neo4j có \capnhat{178 nút và 181 quan hệ (gồm 146 quan hệ bằng chứng $\rightarrow$ nguồn), được xác minh trong phép đo trên Neo4j 5.26.32 chạy trong Docker (\code{neo4j:5-community}, phiên bản KB \code{corpus-2026-11-08})}. \capnhat{Mười hai nguồn gồm quy trình lâm sàng chẩn đoán và điều trị ĐTĐ típ 2 của Bộ Y tế (QĐ 3798/QĐ-BYT, 2017) \cite{moh2017}, fact sheet về ĐTĐ của WHO \cite{who2024} và 10 bài viết của Vinmec \cite{vinmec}; 11/12 nguồn bằng tiếng Việt. Bảy thực thể \code{RiskFactor} có thêm thuộc tính \code{aliases} (cách gọi khác như ``mập'', ``ít vận động'') để nhận yếu tố nguy cơ trong câu hỏi tự do.}
+Lược đồ gồm bốn nhãn thực thể (\code{Condition}, \code{RiskFactor}, \code{Test}, \code{Intervention}), nút \code{Evidence} và \code{Source}, và năm loại quan hệ: \code{INCREASES_RISK_OF}, \code{DIAGNOSES}, \code{REDUCES_RISK_OF}, \code{ADDRESSES}, \code{SHOULD_TEST_WITH}. Mỗi quan hệ mang \code{evidence_ids}; mỗi \code{Evidence} nối tới \code{Source} qua \code{FROM}, nên mọi khẳng định truy vấn ra đều đi kèm trích dẫn. Kết quả: 20 thực thể, 35 quan hệ nghiệp vụ, \capnhat{148 đoạn bằng chứng, 12 nguồn}; sau khi nạp, Neo4j có \capnhat{178 nút và 181 quan hệ (gồm 146 quan hệ bằng chứng $\rightarrow$ nguồn), được xác minh trong phép đo trên Neo4j 5.26.32 chạy trong Docker (\code{neo4j:5-community}, phiên bản KB \code{corpus-2026-11-08})}. \capnhat{Mười hai nguồn gồm quy trình lâm sàng chẩn đoán và điều trị ĐTĐ típ 2 của Bộ Y tế (QĐ 3798/QĐ-BYT, 2017) \cite{moh2017}, fact sheet về ĐTĐ của WHO \cite{who2024} và 10 bài viết của Vinmec \cite{vinmec}; 11/12 nguồn bằng tiếng Việt. Bảy thực thể \code{RiskFactor} có thêm thuộc tính \code{aliases} (cách gọi khác như ``mập'', ``ít vận động'') để nhận yếu tố nguy cơ trong câu hỏi tự do.}
 
 Hình~\ref{fig:kg} vẽ đồ thị tri thức \khacpdf{truy vấn trực tiếp từ Neo4j} bằng NetworkX; hình chỉ gồm 20 nút thực thể và 35 quan hệ, còn các nút \code{Evidence} và \code{Source} không được vẽ cho gọn. Bảng~\ref{tab:kb} thống kê số lượng, cùng cell sinh ra chúng.
 
@@ -515,7 +515,7 @@ Hình~\ref{fig:kg} vẽ đồ thị tri thức \khacpdf{truy vấn trực tiếp
 \code{RetrievalAgent} thực hiện \cite{lewis2020}:
 \begin{enumerate}[nosep]
 \item Dựng câu truy vấn \capnhat{tiếng Việt} từ mức nguy cơ và các yếu tố nguy cơ có tác động dương trong giải thích\capnhat{, kết thúc bằng câu hỏi nên tầm soát, xét nghiệm, thay đổi lối sống hoặc can thiệp nào}.
-\item Nhúng bằng \capnhat{\code{BAAI/bge-m3}} và tính độ tương đồng cosine với \capnhat{cả 146 đoạn bằng chứng bằng một phép nhân ma trận (KB nhỏ nên không cần chỉ mục tìm gần đúng)}.
+\item Nhúng bằng \capnhat{\code{BAAI/bge-m3}} và tính độ tương đồng cosine với \capnhat{cả 148 đoạn bằng chứng bằng một phép nhân ma trận (KB nhỏ nên không cần chỉ mục tìm gần đúng)}.
 \item Loại đoạn có độ liên quan dưới \textbf{\capnhat{0,5}} \capnhat{và mọi đoạn chứa liều thuốc (17 đoạn, nhận bằng biểu thức chính quy; vẫn nằm trong KB nhưng không bao giờ được hiển thị)}; đoạn mà đồ thị gắn với yếu tố nguy cơ của bệnh nhân được cộng \textbf{0,15} khi xếp hạng.
 \item Gán \code{evidence_status}: \code{none} (không có đoạn nào), \code{limited} (dưới 2 đoạn hoặc đoạn tốt nhất dưới \capnhat{0,6}), \code{sufficient} (còn lại).
 \end{enumerate}
@@ -665,7 +665,7 @@ Cần nói thẳng về phạm vi của cơ chế này:
 \item Các hàm phản hồi là \emph{tất định} và được viết sẵn, không có LLM và không có nhiều vòng thương lượng.
 \item Chỉ một loại thông điệp \textbf{có tác động}: đề xuất tìm mở rộng. Nó đổi tập bằng chứng, trạng thái bằng chứng, khuyến nghị và trích dẫn, và có thể làm luật \code{CF-ESCALATION-NO-EVIDENCE} hết kích hoạt. Nó \emph{không} thể hạ mức chuyển tuyến, vì mức này do các luật cơ sở quyết định và các luật cơ sở không đọc bằng chứng.
 \item Các thông điệp còn lại (phản hồi của \code{RiskModel} và \code{QPolicy}) chỉ \textbf{ghi lại lý do luật thắng}: mức nguy cơ hiệu lực và việc ghi đè policy do bộ luật quyết định, không phải do cuộc trao đổi.
-\item Với KB hiện tại (\capnhat{146 đoạn bằng chứng}), các hồ sơ thử đều có bằng chứng đủ \capnhat{(theo \code{docs/danh_gia_truy_xuat_va_do_tre.md}, đoạn thứ 5 của 129 truy vấn dựng từ hồ sơ đều đạt ít nhất 0,699, trên ngưỡng 0,6)}, nên đề xuất tìm mở rộng \textbf{chưa kích hoạt trên dữ liệu thật}; hành vi này mới được kiểm chứng bằng kiểm thử với retriever giả cho kết quả yếu ở lần tìm đầu (\code{tests/test_dialogue.py}).
+\item Với KB hiện tại (\capnhat{148 đoạn bằng chứng}), các hồ sơ thử đều có bằng chứng đủ \capnhat{(theo \code{docs/danh_gia_truy_xuat_va_do_tre.md}, đoạn thứ 5 của 129 truy vấn dựng từ hồ sơ đều đạt ít nhất 0,699, trên ngưỡng 0,6)}, nên đề xuất tìm mở rộng \textbf{chưa kích hoạt trên dữ liệu thật}; hành vi này mới được kiểm chứng bằng kiểm thử với retriever giả cho kết quả yếu ở lần tìm đầu (\code{tests/test_dialogue.py}).
 \end{itemize}
 Đây là bản tối thiểu của giao tiếp agent--agent, đủ để truy vết ``ai phản biện ai, vì sao, và việc gì đã được làm theo'', chưa phải một giao thức thương lượng đầy đủ.
 
@@ -891,7 +891,7 @@ RQ3: Phối hợp & Luật ghi đè dự đoán và policy khi xung đột; trac
 \section{Hạn chế và hướng phát triển}
 \begin{itemize}[nosep]
 \item \textbf{Mô hình}: BRFSS là dữ liệu tự khai của Hoa Kỳ, nhãn gộp tiền ĐTĐ với ĐTĐ và precision của nhánh lối sống thấp. UCI chỉ có 251 hồ sơ khác nhau từ một bệnh viện Bangladesh, giàu ca dương và thiếu xác nhận ngoài. Các ngưỡng chưa được thẩm định lâm sàng; \code{HighBP} suy từ một số đo là xấp xỉ.
-\item \textbf{KB/RAG}: \capnhat{146 đoạn bằng chứng từ 12 nguồn, trong đó 10 nguồn là bài viết của cùng một bệnh viện}, chưa thẩm định chuyên môn; \capnhat{bộ đánh giá truy xuất nhỏ (28 câu có nhãn, 40 câu độc lập), nhãn xấp xỉ theo từ khóa, ngưỡng chọn trên chính bộ câu có nhãn; bge-m3 cần khoảng 3,4 GB RAM khi nạp. Hướng sửa: mở rộng nguồn, chia đoạn nhỏ theo chủ đề, xây bộ câu hỏi lớn hơn có chuyên gia duyệt.}
+\item \textbf{KB/RAG}: \capnhat{148 đoạn bằng chứng từ 12 nguồn, trong đó 10 nguồn là bài viết của cùng một bệnh viện}, chưa thẩm định chuyên môn; \capnhat{bộ đánh giá truy xuất nhỏ (28 câu có nhãn, 40 câu độc lập), nhãn xấp xỉ theo từ khóa, ngưỡng chọn trên chính bộ câu có nhãn; bge-m3 cần khoảng 3,4 GB RAM khi nạp. Hướng sửa: mở rộng nguồn, chia đoạn nhỏ theo chủ đề, xây bộ câu hỏi lớn hơn có chuyên gia duyệt.}
 \item \textbf{Luật}: ngưỡng là của dự án, chưa được bác sĩ thẩm định.
 \item \textbf{LLM (khi bật)}: chưa có đánh giá độ trung thành trên tập lớn; thời gian gọi và lỗi dịch vụ cần được đo riêng với từng cấu hình triển khai.
 \item \textbf{RL}: môi trường và phần thưởng tự đặt, chưa học từ phản hồi thật; không chứng minh hơn bảng kiểm cố định\capnhat{; trạng thái chỉ còn 18 và nhu cầu thật chỉ phụ thuộc mức nguy cơ, nên bài toán gần như tầm thường}.
@@ -905,7 +905,7 @@ RQ3: Phối hợp & Luật ghi đè dự đoán và policy khi xung đột; trac
 \addcontentsline{toc}{chapter}{KẾT LUẬN}
 Dự án hiện thực hóa hệ đa agent hỗ trợ sàng lọc nguy cơ tiểu đường với hai nhánh dữ liệu độc lập, cùng dùng KB Neo4j, bộ luật và trace để kiểm tra chéo kết quả. Nhánh lối sống dùng MLP--LightGBM, đạt AUC 0,82663 và recall 80,0\% trên BRFSS nhưng precision còn 30,39\%. Nhánh triệu chứng dùng RF hiệu chuẩn ở ngưỡng 0,5, đạt precision 88,89\%, recall 91,43\% và accuracy 86,27\% trên 51 hồ sơ UCI; đây là phép so sánh hồi cứu trên bộ dữ liệu nhỏ, không phải xác nhận ngoài.
 
-Tri thức có nguồn được tổ chức thành 20 thực thể, 35 quan hệ nghiệp vụ và 146 đoạn bằng chứng; truy xuất đạt hit@3 0,929 trên 28 câu có nhãn. Sáu luật an toàn được ưu tiên hơn mô hình và policy Q-learning; khi bất đồng, thông điệp và cách giải quyết được ghi trong trace. Hệ thống đạt 220 kiểm thử tự động và kiểm tra luồng desktop/mobile. Giá trị của kiến trúc nằm ở việc tách trách nhiệm, truy vết và cô lập lỗi, trong khi khả năng tự chủ của agent vẫn hữu hạn.
+Tri thức có nguồn được tổ chức thành 20 thực thể, 35 quan hệ nghiệp vụ và \capnhat{148 đoạn bằng chứng}; truy xuất đạt hit@3 0,929 trên 28 câu có nhãn. Sáu luật an toàn được ưu tiên hơn mô hình và policy Q-learning; khi bất đồng, thông điệp và cách giải quyết được ghi trong trace. Hệ thống đạt 220 kiểm thử tự động và kiểm tra luồng desktop/mobile. Giá trị của kiến trúc nằm ở việc tách trách nhiệm, truy vết và cô lập lỗi, trong khi khả năng tự chủ của agent vẫn hữu hạn.
 
 Hướng phát triển cần tập trung vào dữ liệu và kiểm chứng: đánh giá ngoài trên quần thể phù hợp, thẩm định tri thức và ngưỡng bằng chuyên gia, mở rộng bộ câu hỏi truy xuất, và đo chất lượng văn bản LLM. Các chỉ số nội bộ và mức nguy cơ của nguyên mẫu không xác nhận hoặc loại trừ bệnh cho từng người.
 

@@ -136,6 +136,7 @@ export type Citation = {
   publisher?: string | null;
   year?: number | null;
   url?: string | null;
+  lang?: string | null;
 };
 
 export type RetrievedContext = Citation & {
@@ -427,6 +428,7 @@ export type KbEvidenceRow = {
   publisher: string | null;
   year: number | null;
   url: string | null;
+  lang?: string | null;
 };
 
 export type KbEntityDetail = { entity_id: string; relations: KbEvidenceRow[] };
