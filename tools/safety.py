@@ -46,7 +46,7 @@ class SafetyGuard:
                 "code": "defaulted_inputs",
                 "fields": defaulted,
                 "penalty": self.max_defaulted_penalty * min(1.0, len(defaulted) / optional),
-                "message": "Các mục này chưa có câu trả lời nên mô hình đang dùng giá trị mặc định. Bạn có thể bổ sung nếu biết; nếu chưa rõ, có thể giữ nguyên.",
+                "message": "Các mục này chưa có câu trả lời nên ước tính được lấy trung bình trên các câu trả lời có thể có. Bạn có thể bổ sung nếu biết; nếu chưa rõ, có thể giữ nguyên.",
             })
         if patient["bp"] <= 70 or patient["bp"] >= 220:
             reasons.append({

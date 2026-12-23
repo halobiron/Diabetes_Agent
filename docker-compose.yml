@@ -6,7 +6,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
       API_TOKEN: ${API_TOKEN:-dev-token}
       REQUIRE_API_TOKEN: ${REQUIRE_API_TOKEN:-false}
       LOG_DIR: /app/logs

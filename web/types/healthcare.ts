@@ -19,11 +19,12 @@ export type PatientInput = {
   screening_mode?: "lifestyle" | "symptoms";
   symptoms?: SymptomInput | null;
   patient_id?: string;
-  age: number;
+  /** null = chưa nhập; phải có trước khi gửi (xem bodyInputError). */
+  age: number | null;
   height_cm: number | null;
   weight_kg: number | null;
   bmi?: number | null;
-  bp: number;
+  bp: number | null;
   high_chol: boolean | null;
   chol_check: boolean | null;
   smoker: boolean | null;
@@ -83,7 +84,7 @@ export type FeatureExplanation = {
 export type RuleResult = {
   code: string;
   name: string;
-  category: "measurement" | "prediction" | "data_quality" | "conflict";
+  category: "measurement" | "low_measurement" | "prediction" | "conflict";
   priority: number;
   escalation: SafetyResult["escalation"] | null;
   message: string;
@@ -208,19 +209,6 @@ export type WhatIfResult = {
   combined: WhatIfScenario | null;
 };
 
-export type SimilarCase = {
-  metadata: {
-    timestamp?: string;
-    risk?: RiskLevel;
-    probability?: number;
-    age?: number;
-    bmi?: number;
-    bp?: number;
-    outcome_confirmed?: boolean;
-  };
-  distance: number;
-};
-
 export type EvalMetrics = {
   roc_auc?: number;
   average_precision?: number;
@@ -261,7 +249,6 @@ export type PredictionResult = {
   patient: PreparedPatient;
   feature_explanation: FeatureExplanation;
   retrieved_context: RetrievedContext[];
-  similar_cases: SimilarCase[];
   safety: SafetyResult;
   policy?: SupportPolicyResult | null;
   evidence_trail?: EvidenceTrailItem[];
@@ -386,7 +373,8 @@ export type ChatTrace = {
 export type ChatReply = {
   answer: string;
   citations: ChatCitation[];
-  status: "none" | "limited" | "sufficient";
+  /** urgent: câu trả lời cố định cho tình huống nguy hiểm, không trích tài liệu. */
+  status: "none" | "limited" | "sufficient" | "urgent";
   trace: ChatTrace;
 };
 
@@ -406,7 +394,7 @@ export type KbRelation = {
 };
 
 export type KbGraph = {
-  source: "neo4j" | "file";
+  source: "neo4j";
   neo4j_configured: boolean;
   version: string | null;
   entities: KbEntity[];

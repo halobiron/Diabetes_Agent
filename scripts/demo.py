@@ -3,7 +3,7 @@
     python scripts/demo.py            # cả ba phần
     python scripts/demo.py --part 2   # chỉ chat RAG
 
-Đọc NEO4J_PASSWORD từ .env (Python không tự đọc .env). Không cần OPENAI_API_KEY.
+Đọc NEO4J_PASSWORD từ .env (Python không tự đọc .env). Không cần GEMINI_API_KEY.
 """
 
 import argparse
@@ -49,7 +49,7 @@ def load_env():
                 key, value = line.split("=", 1)
                 os.environ.setdefault(key.strip(), value.strip())
     os.environ.setdefault("NEO4J_URI", "bolt://localhost:7687")
-    os.environ["OPENAI_API_KEY"] = ""
+    os.environ["GEMINI_API_KEY"] = ""
 
 
 def heading(text):

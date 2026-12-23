@@ -1,15 +1,16 @@
 import type { PatientInput } from "@/types/healthcare";
 import { EMPTY_SYMPTOMS } from "@/lib/symptoms";
 
-export const DEFAULT_INPUT: PatientInput = {
+/** Mọi mục đều chưa trả lời: giá trị gợi ý sẽ bị gửi đi như câu trả lời thật. */
+export const BLANK_INPUT: PatientInput = {
   screening_mode: "symptoms",
   symptoms: { ...EMPTY_SYMPTOMS },
-  age: 45,
-  height_cm: 170,
-  weight_kg: 82.4,
-  bp: 130,
+  age: null,
+  height_cm: null,
+  weight_kg: null,
+  bp: null,
   high_chol: null,
-  chol_check: true,
+  chol_check: null,
   smoker: null,
   stroke: null,
   heart_disease_or_attack: null,
@@ -17,13 +18,13 @@ export const DEFAULT_INPUT: PatientInput = {
   fruits: null,
   veggies: null,
   heavy_alcohol_consump: null,
-  any_healthcare: true,
-  no_doc_bc_cost: false,
-  general_health: 3,
-  mental_health_days: 2,
-  physical_health_days: 2,
+  any_healthcare: null,
+  no_doc_bc_cost: null,
+  general_health: null,
+  mental_health_days: null,
+  physical_health_days: null,
   diff_walk: null,
-  sex: "female",
-  education: 5,
-  income: 5,
+  sex: null,
+  education: null,
+  income: null,
 };

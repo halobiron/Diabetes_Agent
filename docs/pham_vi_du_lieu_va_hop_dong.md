@@ -19,9 +19,8 @@ Nguồn định nghĩa: [Kaggle](https://www.kaggle.com/datasets/alexteboul/diab
 
 ## Đầu vào và phối hợp agent
 
-- Đầu vào cần tuổi, huyết áp và BMI hoặc đủ chiều cao/cân nặng. Chiều cao tính bằng cm, cân nặng kg, huyết áp tâm thu mmHg và glucose mg/dL.
-- Mô hình BRFSS dùng 21 đặc trưng; tuổi đổi thành nhóm, chiều cao/cân nặng dùng để tính BMI. Các trường tùy chọn còn thiếu đang được điền từ giá trị mặc định của mô hình.
-- Glucose dùng cho cảnh báo/tư vấn và memory, không nằm trong 21 đặc trưng BRFSS. Luồng mô hình mẫu 12 dòng lại dùng glucose trực tiếp.
+- Đầu vào cần tuổi, huyết áp và BMI hoặc đủ chiều cao/cân nặng. Chiều cao tính bằng cm, cân nặng kg, huyết áp tâm thu mmHg. API không nhận glucose.
+- Mô hình BRFSS dùng 21 đặc trưng; tuổi đổi thành nhóm, chiều cao/cân nặng dùng để tính BMI. Trường tùy chọn còn thiếu không bị điền giá trị giả định: ước tính được lấy trung bình trên câu trả lời của 100 người gần tuổi nhất trong dữ liệu huấn luyện.
 
 | Thành phần hiện có | Đầu vào chính → đầu ra |
 | --- | --- |

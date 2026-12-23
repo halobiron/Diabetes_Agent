@@ -55,7 +55,7 @@ Deploy App Runner:
 cd infra/aws/apprunner
 terraform apply \
   -var "api_token=replace-with-a-strong-token" \
-  -var "openai_api_key=$OPENAI_API_KEY"
+  -var "gemini_api_key=$GEMINI_API_KEY"
 ```
 
 App Runner is configured with auto deployments, so pushing `:latest` rolls the matching
@@ -77,5 +77,5 @@ Open the Next.js console:
 https://<web_service_url>
 ```
 
-For a production-grade version, move `API_TOKEN` and `OPENAI_API_KEY` into AWS Secrets
+For a production-grade version, move `API_TOKEN` and `GEMINI_API_KEY` into AWS Secrets
 Manager instead of Terraform variables.

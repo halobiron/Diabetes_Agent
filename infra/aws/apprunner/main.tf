@@ -83,7 +83,7 @@ resource "aws_apprunner_service" "api" {
           API_TOKEN           = var.api_token
           LOG_DIR             = "/app/logs"
           MODEL_ARTIFACT_PATH = "/app/artifacts/risk_model.joblib"
-          OPENAI_API_KEY      = var.openai_api_key
+          GEMINI_API_KEY      = var.gemini_api_key
           REQUIRE_API_TOKEN   = tostring(var.require_api_token)
         }
       }

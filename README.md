@@ -87,7 +87,7 @@ Orchestrator
 Structured response → UI tabs (Assessment / Evidence / History)
 ```
 
-The **local demo runs without paid API keys**. Risk scoring, feature drivers, RAG, memory, and safety layers work out of the box; explanation and recommendation use built-in fallbacks when `OPENAI_API_KEY` is unset.
+The **local demo runs without paid API keys**. Risk scoring, feature drivers, RAG, memory, and safety layers work out of the box; explanation and recommendation use built-in fallbacks when no LLM key is set. Set `GEMINI_API_KEY` to have Gemini write them; `LLM_MODEL` overrides the default `gemini-3.5-flash-lite`.
 
 Details: [`docs/architecture.md`](docs/architecture.md)
 

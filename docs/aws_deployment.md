@@ -24,7 +24,7 @@ The container expects:
 - `MODEL_ARTIFACT_PATH=/app/artifacts/risk_model.joblib`
 - `REQUIRE_API_TOKEN=true`
 - `API_TOKEN=<strong-token>`
-- `OPENAI_API_KEY=<optional-key>`
+- `GEMINI_API_KEY=<optional-key>`
 
 The Next.js container expects:
 

@@ -40,6 +40,12 @@ export function SliderField({
         <span>{lowLabel ?? min}</span>
         <span>{highLabel ?? max}</span>
       </div>
+      {value == null ? (
+        // Thanh trượt đang đứng ở mức thấp nhất nên không thể kéo để chọn đúng mức đó.
+        <button type="button" onClick={() => onChange(min)} className="mt-2 min-h-9 text-sm font-semibold text-info underline-offset-4 hover:underline">
+          Chọn mức {min}
+        </button>
+      ) : null}
     </label>
   );
 }

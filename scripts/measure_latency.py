@@ -60,7 +60,7 @@ def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         os.environ.update(
             {
-                "OPENAI_API_KEY": "",
+                "GEMINI_API_KEY": "",
                 "REQUIRE_API_TOKEN": "false",
                 "CHROMA_PATH": str(Path(tmp) / "chroma"),
                 "LOG_DIR": str(Path(tmp) / "logs"),

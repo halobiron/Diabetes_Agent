@@ -53,7 +53,7 @@ def test_scenarios_never_assume_unsupplied_habits(model, simulator):
 def test_no_scenario_for_already_healthy_inputs(model, simulator):
     patient = prepare(model, weight_kg=60, bp=110, smoker=False, phys_activity=True)
     assert simulator.scenarios(patient) == {
-        "probability_before": pytest.approx(model.assess(patient)[0]),
+        "probability_before": pytest.approx(model.probability(model.feature_frame(patient))),
         "scenarios": [],
         "combined": None,
     }
@@ -97,3 +97,15 @@ def test_evidence_trail_links_drivers_to_their_own_passages_only():
     assert [item["feature"] for item in trail] == ["BMI", "GenHlth"]  # defaulted/lowering skipped
     assert [p["evidence_id"] for p in trail[0]["evidence"]] == ["a"]
     assert trail[1]["evidence"] == []
+
+
+@pytest.mark.parametrize("bp", [130, 135, 150, 175])
+def test_blood_pressure_scenario_promises_only_what_the_model_gives(model, simulator, bp):
+    """Really reaching the promised value must give the promised estimate."""
+    patient = prepare(model, bp=bp)
+    entry = next(e for e in simulator.scenarios(patient)["scenarios"] if e["key"] == "blood_pressure")
+    assert "130 mmHg" in entry["label"]
+    reached = prepare(model, bp=129)
+    assert entry["probability_after"] == pytest.approx(
+        model.probability(model.feature_frame(reached))
+    )

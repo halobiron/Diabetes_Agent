@@ -19,9 +19,6 @@ from typing import Callable, Optional
 ESCALATION_LEVELS = ["routine_followup", "prompt_clinician_followup", "urgent_clinician_review"]
 RISK_LEVELS = ["Low", "Medium", "High"]
 
-HIGH_PROBABILITY = 0.85  # model probability treated as "very high predicted risk"
-
-
 
 @dataclass
 class RuleContext:
@@ -41,7 +38,7 @@ class RuleContext:
 class Rule:
     code: str
     name: str
-    category: str  # measurement | prediction | data_quality | conflict
+    category: str  # measurement | low_measurement | prediction | conflict
     priority: int  # higher = more important; orders alerts
     condition: Callable[[RuleContext], bool]
     message: str
@@ -89,14 +86,41 @@ BASE_RULES = [
         basis="Ngưỡng của dự án: huyết áp tâm thu 160–179 mmHg (tăng huyết áp giai đoạn 2 trở lên theo ACC/AHA).",
         escalation="prompt_clinician_followup",
     ),
+    # Low blood pressure raises the escalation but not the diabetes risk, so these rules use
+    # their own category and leave `effective_risk` alone.
     Rule(
-        code="PRED-VERYHIGH",
-        name="Nguy cơ dự đoán rất cao",
+        code="BP-LOW-70",
+        name="Huyết áp rất thấp",
+        category="low_measurement",
+        priority=96,
+        condition=_bp_between(0, 70),
+        message=(
+            "Huyết áp tâm thu rất thấp; đo lại ngay. Nếu số đo đúng hoặc có choáng, ngất, lú lẫn,"
+            " vã mồ hôi lạnh thì gọi cấp cứu 115."
+        ),
+        basis="Ngưỡng của dự án: huyết áp tâm thu < 70 mmHg.",
+        escalation="urgent_clinician_review",
+    ),
+    Rule(
+        code="BP-LOW-90",
+        name="Huyết áp thấp",
+        category="low_measurement",
+        priority=70,
+        condition=_bp_between(70, 90),
+        message=(
+            "Huyết áp tâm thu thấp; đo lại và sớm đi khám. Đi khám ngay nếu choáng, ngất hoặc mệt lả."
+        ),
+        basis="Ngưỡng của dự án: huyết áp tâm thu 70–89 mmHg.",
+        escalation="prompt_clinician_followup",
+    ),
+    Rule(
+        code="PRED-HIGH",
+        name="Nguy cơ dự đoán cao",
         category="prediction",
         priority=60,
-        condition=lambda ctx: ctx.risk == "High" and ctx.probability >= HIGH_PROBABILITY,
-        message="Mô hình dự đoán nguy cơ rất cao; nên sớm được bác sĩ đánh giá.",
-        basis=f"Ngưỡng của dự án: mức nguy cơ Cao và xác suất mô hình >= {HIGH_PROBABILITY}.",
+        condition=lambda ctx: ctx.risk == "High",
+        message="Mô hình ước tính nguy cơ cao; nên sớm khám để được đánh giá và xét nghiệm đường huyết.",
+        basis="Mức Cao theo ngưỡng của chính mô hình đang dùng.",
         escalation="prompt_clinician_followup",
     ),
 ]
@@ -143,11 +167,29 @@ CONFLICT_RULES = [
     ),
 ]
 
-ALL_RULES = BASE_RULES + CONFLICT_RULES
-
 
 def _max_level(levels, order):
     return max(levels, key=order.index, default=order[0])
+
+
+def only_predicted(safety):
+    """True when nothing but the model's own estimate asks for a visit: no measurement is in danger."""
+    rules = [rule for rule in safety.get("rules", []) if rule.get("escalation")]
+    return bool(rules) and all(rule["category"] == "prediction" for rule in rules)
+
+
+def measurement_outcome(patient, risk):
+    """Outcome of the measurement rules alone, for when the full safety check has failed.
+
+    A dangerous blood pressure must stay as urgent as it was; the rest is unknown, so the
+    escalation is never below a clinician visit.
+    """
+    rules = [r for r in BASE_RULES if r.category in ("measurement", "low_measurement")]
+    outcome = RuleEngine(rules, []).evaluate(RuleContext(patient=patient, probability=0.0, risk=risk))
+    outcome["escalation"] = _max_level(
+        [outcome["escalation"], "prompt_clinician_followup"], ESCALATION_LEVELS
+    )
+    return outcome
 
 
 class RuleEngine:

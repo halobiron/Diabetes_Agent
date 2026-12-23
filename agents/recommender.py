@@ -1,17 +1,25 @@
-import os
-
-from openai import OpenAI
-
-from agents.llm_context import supplied_features, supplied_inputs, unknown_inputs_instruction
+from agents.llm_client import complete, llm_client
+from agents.llm_context import (
+    STYLE_RULES,
+    bullet_lines,
+    driver_summary,
+    escalation_label,
+    fixed_actions,
+    habit_actions,
+    safety_summary,
+    supplied_inputs,
+    symptom_actions,
+    unknown_inputs_instruction,
+    without_repeats,
+)
 from agents.retriever import evidence_status, excerpt, source_language_note
 from memory.context import describe_memory
-from tools.vietnamese import ESCALATION_LABELS, feature_label
+from tools.vietnamese import RISK_LABELS, feature_label
 
 
 class RecommendationAgent:
-    def __init__(self, model_name="gpt-4o-mini"):
-        self.model_name = model_name
-        self.client = OpenAI() if os.getenv("OPENAI_API_KEY") else None
+    def __init__(self):
+        self.client, self.model_name = llm_client()
 
     def recommend(
         self,
@@ -27,33 +35,37 @@ class RecommendationAgent:
                 patient_data, risk, retrieved_context, memory_context, safety, feature_explanation
             )
 
+        fixed = fixed_actions(patient_data, risk, safety)
         prompt = f"""
         Patient data (only what the patient supplied): {supplied_inputs(patient_data)}
         Inputs the patient did not supply: {unknown_inputs_instruction(patient_data)}
-        Risk level: {risk}
+        Risk level for type 2 diabetes (đái tháo đường típ 2): {RISK_LABELS.get(risk, risk)}
         Numbered guideline evidence:
         {self._evidence_block(retrieved_context)}
-        Same-patient assessment history: {describe_memory(memory_context)}
-        Safety assessment: {safety}
-        Main model risk drivers: {self._drivers(supplied_features(feature_explanation))}
+        Same-patient assessment history (context only): {describe_memory(memory_context)}
+        Safety assessment: {safety_summary(safety)}
+        Main model drivers: {driver_summary(feature_explanation)}
 
-        Suggest actionable health recommendations. Support each guideline-based
-        recommendation with its evidence number in square brackets, e.g. [1]. Use only
-        the numbered evidence above for guideline claims; if it does not cover something,
-        say there is no supporting evidence instead of inventing a source.
-        Use history to describe supplied measurement changes, not to establish diagnoses
-        or treatment effectiveness, and never relax current safety rules based on history.
+        Trả về CHỈ một danh sách gạch đầu dòng "- " gồm 3 đến 4 việc người dùng nên làm,
+        mỗi dòng một việc, tối đa 30 từ, không lồng cấp, không câu mở đầu, không tiêu đề,
+        không mục lịch sử. Các việc sau đã được ghi sẵn, không nhắc lại chủ đề đó dù diễn đạt khác:
+        {fixed or "không có"}
+        Chỉ đưa lời khuyên phù hợp với người này; bỏ qua nội dung dành cho người đã mắc bệnh
+        (khám đáy mắt, bàn chân, mục tiêu HbA1c, liều thuốc, làm chậm tiến triển bệnh) nếu họ chưa nói là đã mắc.
+        Lời khuyên dựa trên tài liệu phải kèm số, ví dụ [1]; chỉ dùng các đoạn đánh số ở trên,
+        không bịa nguồn. Không nới lỏng cảnh báo an toàn.
         Never compare probabilities across model versions.
-        Put all history observations in a final separate section titled
-        "Lịch sử đánh giá:"; do not present past measurements as action items.
-        Viết hoàn toàn bằng tiếng Việt. Giữ nguyên số trích dẫn và tên tài liệu gốc.
+        {STYLE_RULES}
         """
 
         try:
-            response = self.client.chat.completions.create(
-                model=self.model_name, messages=[{"role": "user", "content": prompt}]
-            )
-            return response.choices[0].message.content + self._sources_note(retrieved_context)
+            answer = complete(self.client, self.model_name, prompt)
+            actions = [*fixed, *without_repeats(bullet_lines(answer), patient_data, safety, risk)]
+            text = "\n".join(f"- {action}" for action in actions)
+            history = describe_memory(memory_context)
+            if history:
+                text += f"\n\nLịch sử đánh giá: {history}"
+            return text + self._sources_note(retrieved_context)
         except Exception:
             fallback = self._fallback_recommendation(
                 patient_data, risk, retrieved_context, memory_context, safety, feature_explanation
@@ -80,17 +92,18 @@ class RecommendationAgent:
         memory_note = (
             f"\n\nLịch sử đánh giá: {describe_memory(memory_context)}" if memory_context else ""
         )
-        safety_note = self._safety_note(safety)
         drivers = self._drivers(feature_explanation)
         driver_note = (
             f" Chú ý các yếu tố chính làm tăng nguy cơ theo mô hình: {drivers}." if drivers else ""
         )
 
+        actions = [*symptom_actions(patient_data, risk), *habit_actions(patient_data)]
+
         return (
-            recommendation
+            self._safety_note(safety)  # an urgent instruction never comes after routine advice
+            + " ".join([recommendation, *actions])
             + driver_note
             + context_note
-            + safety_note
             + memory_note
             + self._sources_note(retrieved_context)
         )
@@ -140,13 +153,9 @@ class RecommendationAgent:
         return "\n\nNguồn tham khảo:\n" + "\n".join(lines)
 
     def _safety_note(self, safety):
-        if not safety:
+        if (safety or {}).get("escalation", "routine_followup") == "routine_followup":
             return ""
-        alerts = safety.get("alerts", [])
-        escalation = safety.get("escalation", "routine_followup")
-        if not alerts and escalation == "routine_followup":
-            return ""
-        alert_text = " ".join(alerts[:2])
+        alert_text = " ".join(safety["alerts"][:2])
         resolutions = "; ".join(c["message"] for c in safety.get("conflicts", []))
         conflict_text = f" Xử lý xung đột luật: {resolutions}." if resolutions else ""
-        return f" Hướng xử trí theo luật an toàn: {ESCALATION_LABELS.get(escalation, escalation)}. {alert_text}{conflict_text}"
+        return f"Hướng xử trí theo luật an toàn: {escalation_label(safety)}. {alert_text}{conflict_text} "

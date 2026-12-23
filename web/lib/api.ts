@@ -8,6 +8,13 @@ export async function fetchPatientProfile(patientId: string): Promise<PatientPro
   return payload as PatientProfile;
 }
 
+/** Lỗi 422 trả về danh sách; các lỗi value_error do API viết bằng tiếng Việt, nêu rõ số đo sai. */
+function predictionError(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  const messages = Array.isArray(detail) ? detail.filter((item) => item?.type === "value_error").map((item) => String(item.msg)) : [];
+  return messages.length ? messages.join(" ") : "Không thể phân tích hồ sơ. Vui lòng kiểm tra dữ liệu và thử lại.";
+}
+
 export async function createPrediction(input: PatientInput): Promise<PredictionResult> {
   const response = await fetch("/api/predict", {
     method: "POST",
@@ -20,13 +27,11 @@ export async function createPrediction(input: PatientInput): Promise<PredictionR
   const payload = await response.json();
 
   if (!response.ok) {
-    const detail = typeof payload?.detail === "string" ? payload.detail : "Không thể phân tích hồ sơ. Vui lòng kiểm tra dữ liệu và thử lại.";
-    throw new Error(detail);
+    throw new Error(predictionError(payload?.detail));
   }
 
   return payload as PredictionResult;
 }
-
 
 export async function askQuestion(question: string): Promise<ChatReply> {
   const response = await fetch("/api/chat", {

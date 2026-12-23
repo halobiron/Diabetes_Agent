@@ -47,7 +47,9 @@ class AdvisorAgent:
             on_failure="dùng văn bản cố định",
         )
 
-    def explain(self, patient, prob, feature_explanation, memory_context, safety, status, log):
+    def explain(
+        self, patient, prob, risk, feature_explanation, memory_context, safety, status, log
+    ):
         return log.guard(
             "explainer",
             lambda: self.explainer.explain(
@@ -57,6 +59,7 @@ class AdvisorAgent:
                 memory_context=memory_context,
                 safety=safety,
                 evidence_status=status,
+                risk=risk,
             ),
             "Không tạo được giải thích; xem phần tác động đặc trưng để biết các yếu tố ảnh hưởng đến mô hình.",
             detail=lambda value: "đã tạo giải thích",

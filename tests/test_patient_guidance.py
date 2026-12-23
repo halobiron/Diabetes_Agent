@@ -38,9 +38,7 @@ def test_missing_measurement_is_not_plotted():
     assert scale["status"] == "Chưa có số đo"
 
 
-def test_children_have_no_adult_reference_bands():
-    scales = measurement_scales(patient(age=12))
-    assert all(scale["bands"] == [] for scale in scales)
+def test_adult_bmi_bands_start_at_20():
     assert measurement_scales(patient(age=19))[0]["bands"] == []
 
 
@@ -54,16 +52,11 @@ UNKNOWN = {
 
 
 def test_missing_model_input_is_asked_with_its_probability_range():
-    asked = build_followup({"escalation": "routine_followup"}, unknown=UNKNOWN)
+    asked = build_followup(UNKNOWN)
     assert asked["kind"] == "risk_factor" and asked["field"] == "high_chol"
     assert asked["source"] == "model_sensitivity"
     assert "6.0% đến 16.0%" in asked["reason"]
 
 
 def test_no_question_when_nothing_is_missing():
-    assert build_followup({"escalation": "routine_followup"}) is None
-
-
-@pytest.mark.parametrize("escalation", ["prompt_clinician_followup", "urgent_clinician_review"])
-def test_clinician_escalation_suppresses_the_model_input_question(escalation):
-    assert build_followup({"escalation": escalation}, unknown=UNKNOWN) is None
+    assert build_followup(None) is None

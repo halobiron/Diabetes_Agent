@@ -45,7 +45,7 @@ export function useCountUp(target: number, ms = 900) {
 }
 
 /** Đồng hồ nửa vòng: ba vùng nguy cơ, kim quay tới vị trí xác suất, số đếm lên. */
-export function RiskGauge({ probability, lowMax, highMin, label, color }: { probability: number; lowMax: number; highMin: number; label: string; color: string }) {
+export function RiskGauge({ probability, lowMax, highMin, label, color, levelOnly = false }: { probability: number; lowMax: number; highMin: number; label: string; color: string; levelOnly?: boolean }) {
   const percent = Math.min(100, Math.max(0, probability));
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -60,7 +60,7 @@ export function RiskGauge({ probability, lowMax, highMin, label, color }: { prob
     <div
       className="mx-auto w-full max-w-[15rem]"
       role="img"
-      aria-label={`Xác suất mô hình ${percent.toFixed(1)}%. Thấp: dưới ${lowMax}%; Trung bình: từ ${lowMax}% đến dưới ${highMin}%; Cao: từ ${highMin}%.`}
+      aria-label={levelOnly ? `Mức ${label} theo mô hình` : `Xác suất mô hình ${percent.toFixed(1)}%. Thấp: dưới ${lowMax}%; Trung bình: từ ${lowMax}% đến dưới ${highMin}%; Cao: từ ${highMin}%.`}
     >
       <svg viewBox="0 0 200 112" className="w-full overflow-visible" aria-hidden="true">
         <path d={arc(0, 100)} fill="none" stroke="rgba(40,30,110,0.08)" strokeWidth="18" strokeLinecap="round" />
@@ -81,8 +81,8 @@ export function RiskGauge({ probability, lowMax, highMin, label, color }: { prob
         <circle cx={CX} cy={CY} r="3" fill="#fff" />
       </svg>
       <div className="mt-2 flex items-center justify-center gap-3">
-        <span className="text-4xl font-extrabold tabular-nums leading-none text-ink">{Math.round(shown)}%</span>
-        <span className="border-l border-borderSoft pl-3 leading-tight">
+        {levelOnly ? null : <span className="text-4xl font-extrabold tabular-nums leading-none text-ink">{Math.round(shown)}%</span>}
+        <span className={levelOnly ? "text-center leading-tight" : "border-l border-borderSoft pl-3 leading-tight"}>
           <span className="block text-lg font-bold" style={{ color }}>Mức {label}</span>
           <span className="block text-xs text-muted">theo mô hình</span>
         </span>

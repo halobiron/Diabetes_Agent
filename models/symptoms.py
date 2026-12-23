@@ -23,7 +23,10 @@ SYMPTOM_FIELDS = {
     "alopecia": "Rụng tóc",
     "obesity": "Béo phì (theo thông tin bạn biết)",
 }
-SYMPTOM_FEATURES = ["age", "Sex", *SYMPTOM_FIELDS]
+# Sex is recorded in the source but is not a model input: 88% of the women in that hospital
+# sample are positive (58% of the men), so a model given it scores healthy women as sick.
+SYMPTOM_FEATURES = ["age", *SYMPTOM_FIELDS]
+SOURCE_COLUMNS = ["age", "Sex", *SYMPTOM_FIELDS]
 SYMPTOM_ARTIFACT = Path(__file__).resolve().parents[1] / "artifacts/symptom_model.joblib"
 SOURCE_URL = "https://archive.ics.uci.edu/dataset/529/early+stage+diabetes+risk+"
 
@@ -40,18 +43,20 @@ def load_symptom_data(path):
         frame[name] = frame[name].map({"Yes": 1, "No": 0})
     frame["Sex"] = frame["Sex"].map({"Male": 1, "Female": 0})
     frame["target"] = frame["class"].map({"Positive": 1, "Negative": 0})
-    if frame[[*SYMPTOM_FEATURES, "target"]].isna().any().any():
+    if frame[[*SOURCE_COLUMNS, "target"]].isna().any().any():
         raise ValueError("Unrecognized symptom categories or labels.")
-    grouped = frame.groupby(SYMPTOM_FEATURES)["target"].nunique()
+    grouped = frame.groupby(SOURCE_COLUMNS)["target"].nunique()
     if (grouped > 1).any():
         raise ValueError("Conflicting identical profiles need explicit group splitting.")
     raw_count = len(frame)
-    frame = frame.drop_duplicates(subset=SYMPTOM_FEATURES).reset_index(drop=True)
+    frame = frame.drop_duplicates(subset=SOURCE_COLUMNS).reset_index(drop=True)
     return frame[SYMPTOM_FEATURES], frame["target"], raw_count
 
 
 class SymptomRiskModel(RiskModel):
     """Requires every symptom explicitly; unknown never means No."""
+
+    VERSION_SUFFIX = ""
 
     def load_artifact(self, path=SYMPTOM_ARTIFACT):
         artifact = joblib.load(path)
@@ -77,8 +82,6 @@ class SymptomRiskModel(RiskModel):
             raise ValueError(
                 "Cần trả lời Có/Không cho đủ 14 mục triệu chứng; Chưa rõ không phải Không."
             )
-        if raw.get("sex") not in ("male", "female", "M", "F", "m", "f", "0", "1", 0, 1):
-            raise ValueError("Cần cung cấp giới tính để dùng mô hình triệu chứng.")
         if not 16 <= raw.get("age", -1) <= 90:
             raise ValueError("Mô hình triệu chứng chỉ được khảo sát với tuổi 16–90.")
         patient = super().prepare_patient(raw)
@@ -92,6 +95,9 @@ class SymptomRiskModel(RiskModel):
         patient.update({key: int(value) for key, value in symptoms.items()})
         patient["symptoms"] = dict(symptoms)
         patient["screening_mode"] = "symptoms"
+        if raw.get("sex") is None:
+            patient.pop("sex", None)
+            unanswered.append("Sex")
         patient["unanswered_fields"] = unanswered
         patient["defaulted_fields"] = []
         patient["optional_field_count"] = 0

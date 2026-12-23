@@ -200,6 +200,9 @@ class KnowledgeGraph:
         with self.driver.session(database=self.database) as session:
             return [record.data() for record in session.run(query, **params)]
 
+    def ping(self):
+        self._run("RETURN 1 AS ok")
+
     def ensure_schema(self):
         for label in ("Entity", "Evidence", "Source"):
             self._run(

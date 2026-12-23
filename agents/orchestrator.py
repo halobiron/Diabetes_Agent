@@ -17,6 +17,7 @@ from rl.environment import TERMINAL_ACTIONS
 from rl.state_tracker import StateTracker
 from tools.explainability import evidence_trail
 from tools.patient_guidance import build_followup, measurement_scales
+from tools.rules import measurement_outcome, only_predicted
 from tools.vietnamese import ESCALATION_LABELS, EVIDENCE_LABELS
 
 logger = logging.getLogger(__name__)
@@ -217,7 +218,7 @@ class Orchestrator:
 
         # Explained last so it sees the final evidence status and safety outcome.
         explanation = self.advisor_agent.explain(
-            patient, prob, feature_explanation, memory_context, safety, status, log
+            patient, prob, risk, feature_explanation, memory_context, safety, status, log
         )
         stored_id = log.guard(
             "memory_store",
@@ -257,7 +258,6 @@ class Orchestrator:
             "retrieved_context": retrieved_context,
             "evidence_status": status,
             "memory_context": memory_context,
-            "similar_cases": [],  # Compatibility only; other patients are never advice context.
             "safety": safety,
             "explanation": explanation,
             "recommendation": recommendation,
@@ -268,7 +268,7 @@ class Orchestrator:
             "measurement_scales": measurement_scales(patient),
             "evidence_trail": evidence_trail(feature_explanation, retrieved_context),
             "what_if": what_if,
-            "followup": build_followup(safety, unknown_input),
+            "followup": build_followup(unknown_input),
         }
 
     @staticmethod
@@ -326,11 +326,14 @@ class Orchestrator:
         return retrieved_context, status, safety, recommendation, messages, searched_wider
 
     def _counterfactuals(self, patient, safety):
-        """What-if scenarios and the most informative missing input, only for routine cases.
+        """What-if scenarios and the most informative missing input.
 
-        Lifestyle scenarios and extra questions must not distract from a clinician escalation.
+        They must not distract from a dangerous measurement or a failed safety check. A high
+        estimate alone is different: what would lower it is exactly what that person needs.
         """
-        if self.what_if is None or safety["escalation"] != "routine_followup":
+        if self.what_if is None or (
+            safety["escalation"] != "routine_followup" and not only_predicted(safety)
+        ):
             return None, None
         result = self.what_if.scenarios(patient)
         cite = self.retriever.citation if self.retriever is not None else lambda _id: None
@@ -373,26 +376,34 @@ class Orchestrator:
             safety = log.guard(
                 "safety_guard",
                 lambda: self.safety_guard.assess(patient, prob, risk, evidence_status=status),
-                {
-                    "alerts": ["Không kiểm tra được các luật an toàn; cần được bác sĩ đánh giá."],
-                    "rules": [],
-                    "conflicts": [],
-                    "effective_risk": risk,
-                    "escalation": "prompt_clinician_followup",
-                    "confidence_score": 0.0,
-                    "confidence_label": "Low",
-                    "disclaimers": [],
-                },
+                None,
                 detail=lambda value: (
                     f"{len(value['rules'])} luật kích hoạt, hướng xử trí: "
                     f"{ESCALATION_LABELS[value['escalation']]}"
                 ),
-                on_failure="chuyển hướng sang bác sĩ đánh giá",
+                on_failure="chỉ xét ngưỡng số đo, chuyển hướng sang bác sĩ đánh giá",
             )
+            if safety is None:
+                safety = self._unchecked_safety(patient, risk)
         recommendation = self.advisor_agent.recommend(
             patient, safety, retrieved_context, memory_context, feature_explanation, log
         )
         return status, safety, recommendation
+
+    @staticmethod
+    def _unchecked_safety(patient, risk):
+        """Safety result when the guard failed: measured danger still counts, nothing is cleared."""
+        outcome = measurement_outcome(patient, risk)
+        return {
+            **outcome,
+            "alerts": [
+                *outcome["alerts"],
+                "Không kiểm tra được đầy đủ các luật an toàn; cần được bác sĩ đánh giá.",
+            ],
+            "confidence_score": 0.0,
+            "confidence_label": "Low",
+            "disclaimers": [],
+        }
 
     def _choose_next_step(
         self,

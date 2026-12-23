@@ -97,4 +97,5 @@ def test_explanation_prompt_does_not_present_defaults_as_answers():
     agent.explain(PATIENT, 0.005, FEATURES, [], {"alerts": []}, "sufficient")
     prompt = agent.client.prompts[0]
     _assert_prompt_hides_defaults(prompt)
+    assert "nguy cơ đái tháo đường típ 2" in prompt
     assert "'GenHlth'" not in prompt

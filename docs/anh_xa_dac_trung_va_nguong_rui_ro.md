@@ -79,40 +79,58 @@ hoặc đổi ngưỡng để đánh đổi recall lấy precision.
 Người dùng đã chấp thuận mở rộng đầu vào và dữ liệu. Nguồn mới là [UCI Early Stage
 Diabetes Risk Prediction](https://archive.ics.uci.edu/dataset/529/early+stage+diabetes+risk+),
 DOI `10.24432/C5VG8H`, CC BY 4.0. Đây là 520 dòng từ một bệnh viện ở Bangladesh;
-sau loại hồ sơ trùng còn **251 hồ sơ khác nhau**. Chia cố định seed 42 thành
-150 train / 50 validation / 51 holdout, không trùng đặc trưng giữa các tập, không
-cân bằng lại lớp trong các tập đánh giá.
+sau loại hồ sơ trùng còn **251 hồ sơ khác nhau** (69% dương tính).
 
-Nhánh mới dùng tuổi, giới tính và 14 triệu chứng/trạng thái được hỏi trực tiếp,
-không ghép nhãn hoặc điểm số với BRFSS. `artifacts/symptom_model.joblib` là Random
-Forest 400 cây, `min_samples_leaf=2`, hiệu chuẩn sigmoid CV 3 fold trong train.
-Ngưỡng 0,5 được chọn theo yêu cầu đánh đổi của người dùng sau khi đã xem holdout;
-vì vậy bảng sau là **so sánh hồi cứu**, không gọi là test độc lập mới:
+Nhánh này dùng tuổi và 14 triệu chứng/trạng thái được hỏi trực tiếp, không ghép nhãn
+hoặc điểm số với BRFSS. Từ 23/12/2026, `artifacts/symptom_model.joblib` là gradient
+boosting (`HistGradientBoostingClassifier`) hiệu chuẩn sigmoid CV 3 fold, có hai ràng buộc:
 
-| Ngưỡng RF | Precision | Recall | Accuracy | TP / FN / FP / TN |
-|---|---:|---:|---:|---|
-| 0,75734, bản đầu | 100% | 71,43% | 80,39% | 25 / 10 / 0 / 16 |
-| **0,5, đang dùng** | **88,89%** | **91,43%** | **86,27%** | **32 / 3 / 4 / 12** |
+- **Đơn điệu:** thêm triệu chứng hoặc tăng tuổi không bao giờ làm giảm điểm. Random Forest
+  trước đây giảm điểm khi thêm rụng tóc hoặc ngứa ở nhiều tổ hợp.
+- **Không dùng giới tính:** 88% nữ trong mẫu dương tính so với 58% nam, nên mô hình cũ
+  chấm nữ không có triệu chứng 46–79%.
 
-Khoảng Wilson 95% của cấu hình đang dùng: precision 74,7–95,6%, recall 77,6–97,0%.
-Tỉ lệ nhãn dương của holdout là 35/51 (68,6%): baseline đoán tất cả dương cũng
-đạt precision 68,6%, recall 100% nhưng specificity 0%; RF đạt specificity 75%.
-Không diễn giải điểm cao trên bộ nhỏ, giàu ca dương này thành hiệu quả sàng lọc
-trên người Việt hoặc thành cải thiện AUC của BRFSS.
+Người không có triệu chứng nào có điểm 0,14–0,18 ở mọi tuổi (mức Thấp).
 
-Đánh giá bổ sung ở `artifacts/symptom_cv_metrics.json` dùng 5 outer fold,
-chọn mô hình/ngưỡng bằng 3 inner fold trong từng phần train. Toàn quy trình đạt
-precision 88,24%, recall 95,38%, accuracy 88,05% trên 251 dự đoán outer-fold;
-không phải phép đo riêng của artifact RF ngưỡng 0,5. Đây vẫn là đánh giá nội bộ,
-chưa có xác nhận ngoài/quần thể Việt Nam. Lần RF ngưỡng cao không đạt recall
-được tóm tắt trong bảng trên; file thí nghiệm trung gian đã được xóa.
+Chia 150 train / 51 validation / 50 holdout, seed 42; hồ sơ chỉ khác giới tính luôn nằm
+cùng một phần. Ngưỡng 0,5 được giữ từ bản trước. Holdout đã được xem ở các bản trước nên
+không phải test độc lập; nên dựa vào kiểm định chéo 5 fold lặp 5 lần:
 
-Script huấn luyện triệu chứng và kiểm tra lồng nhau đã được xóa khi dọn dự án.
-Artifact triệu chứng và các metrics tổng hợp vẫn được giữ; muốn huấn luyện hoặc
-đánh giá lại cần khôi phục script từ Git.
+| Đánh giá | AUC | Precision | Recall | Specificity |
+|---|---:|---:|---:|---:|
+| Kiểm định chéo (trung bình) | 0,917 | 89,6% | 88,6% | 77,2% |
+| Holdout (50 hồ sơ) | 0,913 | 100% | 82,9% | 100% (9 hồ sơ âm) |
+
+`artifacts/symptom_cv_metrics.json` là kiểm định lồng nhau của quy trình chọn mô hình cũ
+(AUC 0,941), giữ lại để đối chiếu, không mô tả mô hình đang dùng. Chưa có xác nhận ngoài
+hoặc trên người Việt Nam.
+
+Vì mẫu giàu ca dương, điểm này không phải xác suất trong cộng đồng. Giao diện và văn bản
+giải thích chỉ nêu mức Thấp/Trung bình/Cao, kèm lời khuyên xét nghiệm đường huyết khi mức
+từ Trung bình hoặc có tiểu nhiều, khát nhiều, sụt cân đột ngột.
+
+Huấn luyện lại: `python scripts/train_symptom_model.py` (thêm `--output <thư mục>` để thử
+mà không ghi đè).
 
 API `/v1/predict` nhận `screening_mode="symptoms"` và object `symptoms` đủ 14
-boolean. Thiếu/chưa rõ bất kỳ mục nào, thiếu giới tính hoặc tuổi ngoài 16–90
-trả 422; không tự điền. API cũ không có mode vẫn dùng nhánh lối sống. Form mới
+boolean. Thiếu/chưa rõ bất kỳ mục nào hoặc tuổi ngoài 16–90 trả 422; không tự điền.
+Giới tính không bắt buộc. Web chuyển sang nhánh lối sống khi cả 14 mục là Không. API cũ không có mode vẫn dùng nhánh lối sống. Form mới
 hỏi triệu chứng theo hai nhóm và cho phép người dùng chọn nhánh lối sống.
 Lịch sử giữ cả mode lẫn các câu trả lời, không so sánh xác suất khác phiên bản.
+
+## 7. Mục chưa trả lời ở nhánh lối sống
+
+Trước đây mục bỏ trống được lấp bằng trung vị huấn luyện, tức gần như câu trả lời của
+người khỏe mạnh. Nay `RiskModel.probability` lấy trung bình ước tính trên câu trả lời của
+100 người gần tuổi nhất trong mẫu huấn luyện lưu kèm artifact. Chỉ chọn theo tuổi để các
+kịch bản "nếu thay đổi" vẫn được so trên cùng nhóm người.
+
+Đo trên 3 mẫu ngẫu nhiên 1.500 người của tập test (đã trả lời đủ: 74–83%):
+
+| Bỏ trống | Tỷ lệ phát hiện, lấp trung vị (toàn tập test) | Lấy trung bình |
+|---|---:|---:|
+| 9 câu có/không | 68% | 76–84% |
+| Mọi mục tùy chọn | 21% | 72–75% |
+
+Phiên bản mô hình có thêm hậu tố `+avg-unanswered` để lịch sử không so ước tính mới với
+ước tính tính theo cách cũ.

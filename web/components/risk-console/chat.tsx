@@ -119,6 +119,13 @@ export function ChatPanel({ dockOnWide = false, bare = false }: { dockOnWide?: b
 
 function Answer({ reply }: { reply: ChatReply }) {
   const { trace } = reply;
+  if (reply.status === "urgent") {
+    return (
+      <div role="alert" className="rounded-xl border-2 border-danger/50 bg-danger/5 p-4">
+        <Markdown className="text-base leading-relaxed">{reply.answer}</Markdown>
+      </div>
+    );
+  }
   return (
     <div className="space-y-4" aria-live="polite">
       <Markdown className="text-base leading-relaxed">{reply.answer}</Markdown>
@@ -133,7 +140,8 @@ function Answer({ reply }: { reply: ChatReply }) {
                 </summary>
                 <Markdown className="mt-2 text-sm leading-relaxed">{item.text}</Markdown>
                 <p className="mt-2 text-xs text-muted">
-                  <CitationLink citation={item} /> · cách tìm: {item.via === "graph+semantic" ? "ngữ nghĩa + đồ thị" : "ngữ nghĩa"}
+                  {/* Tên nguồn đã có ở tiêu đề phía trên. */}
+                  <CitationLink citation={{ ...item, source_title: item.publisher ? "" : item.source_title }} /> · cách tìm: {item.via === "graph+semantic" ? "ngữ nghĩa + đồ thị" : "ngữ nghĩa"}
                 </p>
               </details>
             </li>

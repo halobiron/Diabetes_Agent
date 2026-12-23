@@ -129,6 +129,15 @@ def test_probability_comparison_requires_same_known_model(agent, previous, curre
     assert ("điểm phần trăm" in describe_memory(context)) == (expected is not None)
 
 
+def test_symptom_scores_are_compared_by_level_only(agent):
+    patient = {"patient_id": "a", "age": 50, "bmi": 30, "bp": 130}
+    agent.memory.store(patient, 0.4, "Medium", model_version="symptoms-1")
+    context = agent.memory.recall(patient, 0.2, "Low", "symptoms-1")
+    assert context["prediction_comparison"]["comparable"]
+    assert context["prediction_comparison"]["probability_delta"] is None
+    assert "điểm phần trăm" not in describe_memory(context)
+
+
 def test_history_contains_five_recent_records_with_full_count_and_survives_reopen(agent, tmp_path):
     patient = {"patient_id": "a", "age": 50, "bmi": 30, "bp": 130}
     for day in range(1, 8):

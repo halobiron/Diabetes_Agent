@@ -53,8 +53,8 @@ variable "require_api_token" {
   default     = true
 }
 
-variable "openai_api_key" {
-  description = "Optional OpenAI API key for generated explanations and recommendations."
+variable "gemini_api_key" {
+  description = "Optional Gemini API key for generated explanations and recommendations."
   type        = string
   sensitive   = true
   default     = ""

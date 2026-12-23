@@ -69,17 +69,13 @@ def measurement_scales(patient):
         else "Không áp dụng thang BMI người lớn cho người dưới 20 tuổi; cần đánh giá theo tuổi và giới.",
         [BMI_SOURCE],
     )
-    bp_bands = (
-        [
-            _band(None, 120, "Tâm thu dưới 120", "neutral"),
-            _band(120, 130, "Tâm thu 120–129", "warning"),
-            _band(130, 140, "Tâm thu 130–139", "warning"),
-            _band(140, 180, "Tâm thu 140–179", "danger"),
-            _band(180, None, "Tâm thu từ 180", "danger"),
-        ]
-        if age >= 18
-        else []
-    )
+    bp_bands = [
+        _band(None, 120, "Tâm thu dưới 120", "neutral"),
+        _band(120, 130, "Tâm thu 120–129", "warning"),
+        _band(130, 140, "Tâm thu 130–139", "warning"),
+        _band(140, 180, "Tâm thu 140–179", "danger"),
+        _band(180, None, "Tâm thu từ 180", "danger"),
+    ]
     bp = _scale(
         "bp",
         "Huyết áp tâm thu",
@@ -87,9 +83,7 @@ def measurement_scales(patient):
         patient.get("bp"),
         (60, 220),
         bp_bands,
-        "Chỉ có số tâm thu: chưa đủ phân loại huyết áp, cần cả số tâm trương. Mốc ≥180 là ngưỡng cảnh báo của dự án; AHA nêu mức nghiêm trọng >180."
-        if age >= 18
-        else "Không áp dụng mốc huyết áp người lớn cho người dưới 18 tuổi.",
+        "Chỉ có số tâm thu: chưa đủ phân loại huyết áp, cần cả số tâm trương. Mốc ≥180 là ngưỡng cảnh báo của dự án; AHA nêu mức nghiêm trọng >180.",
         [BP_SOURCE],
     )
     return [bmi, bp]
@@ -117,7 +111,7 @@ def _risk_factor_question(unknown):
         "field": unknown["field"],
         "question": RISK_FACTOR_QUESTIONS[unknown["feature"]],
         "reason": (
-            f"Mục này chưa được cung cấp nên mô hình đang dùng giá trị mặc định. Tùy câu trả lời, xác suất ước tính"
+            f"Mục này chưa được cung cấp nên ước tính đang được lấy trung bình trên các câu trả lời có thể có. Tùy câu trả lời, xác suất ước tính"
             f" nằm trong khoảng {low:.1%} đến {high:.1%}; đây là mục còn thiếu có ảnh hưởng lớn nhất."
             " Bạn có thể bỏ qua; hệ thống sẽ không hỏi lại mục này trong hồ sơ."
         ),
@@ -125,9 +119,6 @@ def _risk_factor_question(unknown):
     }
 
 
-def build_followup(safety, unknown=None):
-    """Ask for the missing model input with the largest estimated effect."""
-    # Never put a data-entry task ahead of a clinician escalation or a failed safety check.
-    if safety["escalation"] != "routine_followup":
-        return None
+def build_followup(unknown):
+    """Ask for the missing model input with the largest estimated effect, if there is one."""
     return _risk_factor_question(unknown) if unknown else None

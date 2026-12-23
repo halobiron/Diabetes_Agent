@@ -3,6 +3,7 @@
 import clsx from "clsx";
 
 import { EMPTY_SYMPTOMS, SYMPTOM_QUESTIONS, type SymptomInput } from "@/lib/symptoms";
+import { hasNoSymptoms } from "@/lib/profile-form";
 import type { PatientInput } from "@/types/healthcare";
 
 import type { PatientFieldChange } from "./types";
@@ -89,6 +90,12 @@ export function SymptomQuestions({ form, set }: {
               ) : null}
             </div>
           </div>
+
+          {hasNoSymptoms(form) ? (
+            <p role="status" className="rounded-xl bg-infoSoft px-3.5 py-2.5 text-sm">
+              Bạn không có triệu chứng nào, nên kết quả sẽ dựa trên sức khỏe và lối sống. Hãy trả lời các phần tiếp theo.
+            </p>
+          ) : null}
 
           <div className="divide-y divide-borderSoft rounded-2xl border border-borderSoft bg-panel px-3.5">
             {SYMPTOM_QUESTIONS.map(([key, label]) => {

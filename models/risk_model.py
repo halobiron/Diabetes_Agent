@@ -7,6 +7,8 @@ from sklearn.linear_model import LogisticRegression
 # BRFSS HighBP is a self-reported diagnosis, not a reading. A systolic value
 # >= 130 mmHg (ACC/AHA stage 1) is used as a proxy when only bp is given.
 HIGH_BP_SYSTOLIC_CUTOFF = 130
+# People whose real answers stand in for an input the patient left out (see `probability`).
+BACKGROUND_ROWS = 100
 
 
 class RiskModel:
@@ -34,6 +36,7 @@ class RiskModel:
         "Education",
         "Income",
     ]
+    VERSION_SUFFIX = "+avg-unanswered"
     INPUT_NAMES = ["age", "height_cm", "weight_kg", "bp"]
     BINARY_FIELDS = {
         "high_chol": "HighChol",
@@ -58,11 +61,11 @@ class RiskModel:
         "Education": "education",
         "Income": "income",
     }
-    # Request input -> model feature(s) that consume it; (feature, years or units per step).
+    # Request input -> model feature(s) that consume it.
     INPUT_FEATURES = {
-        "age": (("age", 1.0), ("Age", 5.0)),  # Age is a 5-year BRFSS bucket
-        "bmi": (("bmi", 1.0), ("BMI", 1.0)),
-        "bp": (("bp", 1.0), ("HighBP", None)),
+        "age": ("age", "Age"),  # Age is a 5-year BRFSS bucket
+        "bmi": ("bmi", "BMI"),
+        "bp": ("bp", "HighBP"),
     }
     # Optional model inputs outside BINARY_FIELDS: feature name -> accepted request keys.
     OPTIONAL_FIELD_KEYS = {
@@ -80,6 +83,7 @@ class RiskModel:
         self.is_trained = False
         self.default_values = {}
         self.training_frame = None
+        self._background = None
         self.artifact_metadata = {}
 
     @staticmethod
@@ -104,10 +108,6 @@ class RiskModel:
         self.training_frame = X.copy()
         self.is_trained = True
 
-    def train_from_csv(self, path):
-        df = pd.read_csv(path)
-        self.train(df)
-
     def load_artifact(self, path):
         artifact_path = Path(path)
         artifact = joblib.load(artifact_path)
@@ -127,6 +127,10 @@ class RiskModel:
             self.training_frame = pd.DataFrame(training_frame)[self.feature_names].copy()
         else:
             self.training_frame = pd.DataFrame([self.default_values], columns=self.feature_names)
+        # Fixed order, so equal inputs get equal estimates.
+        self._background = self.training_frame.dropna().sample(
+            frac=1, random_state=0, ignore_index=True
+        )
 
         self.is_trained = True
         return self
@@ -141,8 +145,26 @@ class RiskModel:
         return self.probability(row), patient
 
     def probability(self, row):
-        """Probability for a one-row feature frame (as built by `feature_frame`)."""
-        return float(self.model.predict_proba(row)[0][1])
+        """Probability for a one-row feature frame (as built by `feature_frame`).
+
+        An input the patient left out is NaN in the row. It is never replaced by one assumed
+        answer: the training medians describe a healthy person, so that hid most positives.
+        The estimate is instead averaged over the answers real people of about the same age gave.
+        """
+        unknown = [name for name in row.columns if pd.isna(row[name].iloc[0])]
+        if unknown:
+            known = row.iloc[0].drop(unknown)
+            row = self._background_rows(known["Age"]).assign(**known)
+        return float(self.model.predict_proba(row)[:, 1].mean())
+
+    def _background_rows(self, age_bucket):
+        """Training rows nearest in age.
+
+        Only age selects them: a what-if change (weight, blood pressure, habits) must be
+        scored against the same people as the original answers.
+        """
+        distance = (self._background["Age"] - age_bucket).abs().sort_values(kind="stable")
+        return self._background.loc[distance.index[:BACKGROUND_ROWS]]
 
     @property
     def risk_bands(self):
@@ -154,7 +176,13 @@ class RiskModel:
 
     @property
     def model_version(self):
-        return self.artifact_metadata.get("model_version", "legacy-unversioned")
+        """Artifact version plus how unanswered inputs are scored.
+
+        History only compares estimates of equal versions, and the same trained model gives
+        different estimates for the same blanks since they are averaged instead of assumed.
+        """
+        version = self.artifact_metadata.get("model_version")
+        return f"{version}{self.VERSION_SUFFIX}" if version else "legacy-unversioned"
 
     def predict(self, patient_data):
         prob, _patient = self.assess(patient_data)
@@ -233,30 +261,12 @@ class RiskModel:
         """Accepted measurements that no model feature consumes directly."""
         unused = []
         for name, consumers in self.INPUT_FEATURES.items():
-            measured = patient.get(f"{name}_measured", patient.get(name) is not None)
-            if measured and not any(self._uses_feature(feature) for feature, _ in consumers):
+            if patient.get(name) is not None and not any(map(self._uses_feature, consumers)):
                 unused.append(name)
         return unused
 
-    def input_spreads(self):
-        """Standard deviation of age (years), BMI and other continuous inputs in the training data.
-
-        Inputs the model was not trained on (e.g. blood pressure in mmHg) are absent.
-        """
-        spreads = {}
-        if self.training_frame is None:
-            return spreads
-        for name, consumers in self.INPUT_FEATURES.items():
-            for feature, step in consumers:
-                if step is not None and feature in self.training_frame:
-                    spread = float(self.training_frame[feature].std()) * step
-                    if spread > 0:
-                        spreads[name] = spread
-                    break
-        return spreads
-
     def _defaulted_features(self, patient):
-        """Model inputs the caller left out, so the model saw a default instead of a real value."""
+        """Model inputs the caller left out; `feature_frame` leaves them as NaN."""
         accepted = {
             feature: (snake_name, feature) for snake_name, feature in self.BINARY_FIELDS.items()
         }
@@ -268,7 +278,12 @@ class RiskModel:
         ]
 
     def feature_frame(self, patient):
-        row = {feature: self._feature_value(feature, patient) for feature in self.feature_names}
+        """One model-input row; inputs the patient left out are NaN (see `probability`)."""
+        unknown = set(patient.get("defaulted_fields", []))
+        row = {
+            feature: float("nan") if feature in unknown else self._feature_value(feature, patient)
+            for feature in self.feature_names
+        }
         return self.row_frame(row)
 
     def row_frame(self, row):

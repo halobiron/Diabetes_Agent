@@ -115,13 +115,6 @@ def test_penalty_scales_with_share_of_defaulted_inputs():
     )
 
 
-def test_input_spreads_come_from_training_data(model):
-    spreads = model.input_spreads()
-    assert spreads["bmi"] == pytest.approx(float(model.training_frame["BMI"].std()))
-    assert spreads["age"] == pytest.approx(float(model.training_frame["Age"].std()) * 5)
-    assert "bp" not in spreads
-
-
 # ---- history: same patient, latest assessment, predictions are not outcomes
 
 

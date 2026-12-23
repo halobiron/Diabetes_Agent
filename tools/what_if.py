@@ -11,7 +11,7 @@ causes the same drop in one person's risk.
 from dataclasses import dataclass
 from typing import Callable
 
-from models.risk_model import RiskModel
+from models.risk_model import HIGH_BP_SYSTOLIC_CUTOFF, RiskModel
 from tools.risk_classifier import classify_risk
 
 MIN_CHANGE = 0.001  # smaller than 0.1 percentage points is noise, not a scenario
@@ -74,7 +74,7 @@ def _set(feature, value):
 def _lower_bp(row):
     _set("HighBP", 0)(row)
     if "bp" in row:
-        row["bp"] = min(row["bp"], 139)
+        row["bp"] = min(row["bp"], HIGH_BP_SYSTOLIC_CUTOFF - 1)
 
 
 def _weight_label(patient):
@@ -108,8 +108,11 @@ SCENARIOS = (
     ),
     Scenario(
         "blood_pressure",
-        lambda patient: "Đưa huyết áp tâm thu xuống dưới 140 mmHg (mục tiêu của Bộ Y tế)",
-        ("ev-moh-qt-2017-abf7bd04",),
+        lambda patient: (
+            # The model only knows below / from this cut-off, so promise nothing about others.
+            f"Đưa huyết áp tâm thu xuống dưới {HIGH_BP_SYSTOLIC_CUTOFF} mmHg (mốc mô hình phân biệt)"
+        ),
+        ("ev-vinmec-theo-doi-tien-trien-55f59c22",),
         lambda patient, sim: patient.get("high_bp") == 1
         and any(name in sim.model.feature_names for name in ("HighBP", "bp")),
         _lower_bp,

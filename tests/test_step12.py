@@ -12,7 +12,7 @@ from tools.audit_logger import AuditLogger
 
 @pytest.fixture
 def integration_client(tmp_path, monkeypatch, knowledge_graph):
-    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("REQUIRE_API_TOKEN", "false")
     monkeypatch.setenv("CHROMA_PATH", str(tmp_path / "chroma"))
     monkeypatch.setenv("LOG_DIR", str(tmp_path / "logs"))

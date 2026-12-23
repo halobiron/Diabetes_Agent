@@ -1,5 +1,6 @@
 import logging
 import sys
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
@@ -8,6 +9,8 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi import Path as PathParameter
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,25 +28,42 @@ audit_logger = AuditLogger(settings.log_dir)
 logger = logging.getLogger(__name__)
 _agent_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent-init")
 _agent_future: Future | None = None
+_agent_failed_at = 0.0
+AGENT_RETRY_SECONDS = 15
+_kb_ping_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kb-ping")
+_kb_ping: Future | None = None
+KB_PING_TIMEOUT = 2  # seconds; load balancers give /health about 5
 _agent_lock = Lock()
 _symptom_agent = None
 _symptom_base = None
 
 
 def _start_agent_initialization():
-    """Initialize the model and retrieval index outside the server startup path."""
+    """Initialize the model and retrieval index outside the server startup path.
+
+    A failed start (Neo4j not up yet) is tried again later instead of staying failed until
+    someone restarts the API.
+    """
     global _agent_future
     with _agent_lock:
-        if _agent_future is None:
+        failed = (
+            _agent_future is not None
+            and _agent_future.done()
+            and _agent_future.exception() is not None
+            and time.monotonic() - _agent_failed_at > AGENT_RETRY_SECONDS
+        )
+        if _agent_future is None or failed:
             _agent_future = _agent_executor.submit(build_agent)
             _agent_future.add_done_callback(_log_agent_initialization_failure)
         return _agent_future
 
 
 def _log_agent_initialization_failure(future):
+    global _agent_failed_at
     try:
         future.result()
     except Exception:
+        _agent_failed_at = time.monotonic()
         logger.exception("Agent initialization failed")
 
 
@@ -61,7 +81,7 @@ def _get_agent():
     except Exception as exc:
         raise HTTPException(
             status_code=503,
-            detail=f"Dịch vụ phân tích chưa khởi tạo được: {exc}",
+            detail="Dịch vụ phân tích chưa sẵn sàng. Vui lòng thử lại sau ít phút.",
         ) from exc
 
 
@@ -78,6 +98,42 @@ def _get_symptom_agent():
                     status_code=503, detail="Chưa nạp được mô hình triệu chứng."
                 ) from exc
         return _symptom_agent
+
+
+# Same limits as web/lib/profile-form.ts. The models were trained on adults only.
+LIMITS = {
+    "age": (18, 120, "Hệ thống chỉ đánh giá người từ 18 đến 120 tuổi."),
+    "height_cm": (100, 250, "Chiều cao phải từ 100 đến 250 cm."),
+    "weight_kg": (20, 300, "Cân nặng phải từ 20 đến 300 kg."),
+    "bmi": (10, 80, "BMI phải từ 10 đến 80."),
+    "bp": (
+        40,
+        260,
+        "Huyết áp tâm thu phải từ 40 đến 260 mmHg. Hãy đo lại; nếu máy vẫn báo ngoài khoảng này"
+        " hoặc người bệnh choáng, ngất, đau ngực, khó thở thì gọi 115 ngay.",
+    ),
+}
+BMI_TOLERANCE = 0.5
+KB_UNREADABLE = "Chưa đọc được cơ sở tri thức. Vui lòng thử lại sau."
+
+
+def _limited(name, default):
+    low, high, message = LIMITS[name]
+    return Field(default, description=message, json_schema_extra={"minimum": low, "maximum": high})
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_request(_request, exc):
+    """Readable 422. The rejected value is not echoed: it is health data, and NaN breaks JSON."""
+    errors = []
+    for error in exc.errors():
+        name = str(error["loc"][-1])
+        message = {
+            "missing": f"Thiếu trường {name}.",
+            "extra_forbidden": f"Trường không được hỗ trợ: {name}.",
+        }.get(error["type"], error["msg"].removeprefix("Value error, "))
+        errors.append({"type": error["type"], "loc": list(error["loc"]), "msg": message})
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 class SymptomAnswers(BaseModel):
@@ -99,16 +155,17 @@ class SymptomAnswers(BaseModel):
 
 
 class PatientRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a misspelt field must not be dropped silently
     screening_mode: Literal["lifestyle", "symptoms"] = "lifestyle"
     symptoms: Optional[SymptomAnswers] = None
     patient_id: Optional[str] = Field(
         None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
     )
-    age: int = Field(..., ge=0, le=120)
-    height_cm: Optional[float] = Field(None, ge=50, le=250)
-    weight_kg: Optional[float] = Field(None, ge=2, le=300)
-    bmi: Optional[float] = Field(None, gt=0, le=80)
-    bp: int = Field(..., ge=0, le=260)
+    age: int = _limited("age", ...)
+    height_cm: Optional[float] = _limited("height_cm", None)
+    weight_kg: Optional[float] = _limited("weight_kg", None)
+    bmi: Optional[float] = _limited("bmi", None)
+    bp: int = _limited("bp", ...)
     high_chol: Optional[bool] = None
     chol_check: Optional[bool] = None
     smoker: Optional[bool] = None
@@ -124,7 +181,7 @@ class PatientRequest(BaseModel):
     mental_health_days: Optional[int] = Field(None, ge=0, le=30)
     physical_health_days: Optional[int] = Field(None, ge=0, le=30)
     diff_walk: Optional[bool] = None
-    sex: Optional[str] = Field(None, pattern="^(female|male|0|1|F|M|f|m)$")
+    sex: Optional[str] = Field(None, pattern="^(female|male|0|1|f|m)$")
     education: Optional[int] = Field(None, ge=1, le=6)
     income: Optional[int] = Field(None, ge=1, le=8)
     # Optional yes/no inputs the patient declined to answer; the agent will not ask again.
@@ -134,6 +191,19 @@ class PatientRequest(BaseModel):
     @classmethod
     def normalize_patient_id(cls, value):
         return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("sex", mode="before")
+    @classmethod
+    def normalize_sex(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator(*LIMITS)
+    @classmethod
+    def within_limits(cls, value, info):
+        low, high, message = LIMITS[info.field_name]
+        if value is not None and not low <= value <= high:  # also false for NaN
+            raise ValueError(message)
+        return value
 
     @field_validator("skipped_fields")
     @classmethod
@@ -147,15 +217,26 @@ class PatientRequest(BaseModel):
     def require_body_measurements(self):
         if self.bmi is None and (self.height_cm is None or self.weight_kg is None):
             raise ValueError("Cần cung cấp BMI hoặc cả chiều cao và cân nặng.")
+        if self.height_cm is not None and self.weight_kg is not None:
+            low, high, _ = LIMITS["bmi"]
+            measured = self.weight_kg / (self.height_cm / 100) ** 2
+            if not low <= measured <= high:
+                raise ValueError(
+                    f"Chiều cao và cân nặng cho BMI {measured:.1f}, ngoài khoảng {low}–{high};"
+                    " hãy kiểm tra lại hai số đo."
+                )
+            if self.bmi is not None and abs(self.bmi - measured) > BMI_TOLERANCE:
+                raise ValueError(
+                    f"BMI đã gửi ({self.bmi:g}) không khớp chiều cao và cân nặng ({measured:.1f});"
+                    " hãy bỏ BMI hoặc sửa số đo."
+                )
         if self.screening_mode == "symptoms":
             if self.symptoms is None or any(v is None for v in self.symptoms.model_dump().values()):
                 raise ValueError(
                     "Cần trả lời Có/Không cho đủ 14 mục triệu chứng, hoặc chọn hồ sơ lối sống."
                 )
-            if self.sex is None:
-                raise ValueError("Cần cung cấp giới tính để dùng mô hình triệu chứng.")
-            if not 16 <= self.age <= 90:
-                raise ValueError("Mô hình triệu chứng chỉ được khảo sát với tuổi 16–90.")
+            if self.age > 90:
+                raise ValueError("Mô hình triệu chứng chỉ được khảo sát đến 90 tuổi.")
         return self
 
 
@@ -176,9 +257,39 @@ def _authorize(authorization: Optional[str] = Header(default=None)):
         raise HTTPException(status_code=401, detail="Không có quyền truy cập.")
 
 
+def _kb_reachable(kb):
+    """Ping the knowledge graph with a deadline; a ping still hanging is reused, not stacked."""
+    global _kb_ping
+    with _agent_lock:
+        if _kb_ping is None or _kb_ping.done():
+            _kb_ping = _kb_ping_executor.submit(kb.ping)
+        ping = _kb_ping
+    try:
+        ping.result(timeout=KB_PING_TIMEOUT)
+        return True
+    except Exception:
+        return False
+
+
+def _service_status():
+    """What the service can do right now, without waiting for it to start.
+
+    The HTTP status stays 200: hosts use it to decide whether to restart this process, and a
+    restart does not bring the database back.
+    """
+    future = _agent_future
+    if future is None or not future.done():
+        return {"status": "starting", "detail": "Đang khởi động dịch vụ phân tích."}
+    if future.exception() is not None:
+        return {"status": "unavailable", "detail": "Dịch vụ phân tích chưa khởi động được."}
+    if not _kb_reachable(future.result().retriever.kb):
+        return {"status": "degraded", "detail": "Không kết nối được cơ sở tri thức."}
+    return {"status": "ok"}
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return _service_status()
 
 
 def _assess(patient):
@@ -251,7 +362,7 @@ def patient_profile(
 @app.get("/v1/health")
 def health_v1():
     return {
-        "status": "ok",
+        **_service_status(),
         "version": "v1",
         "auth_required": settings.require_api_token,
     }
@@ -287,9 +398,8 @@ def kb_overview(_auth=Depends(_authorize)):
     try:
         graph = retriever.kb.graph()
     except Exception as exc:
-        raise HTTPException(
-            status_code=503, detail=f"Không đọc được cơ sở tri thức: {exc}"
-        ) from exc
+        logger.exception("Failed to read the knowledge graph")
+        raise HTTPException(status_code=503, detail=KB_UNREADABLE) from exc
     return {
         "source": "neo4j",
         "neo4j_configured": bool(settings.neo4j_password),
@@ -306,7 +416,6 @@ def kb_entity(entity_id: str, _auth=Depends(_authorize)):
     try:
         relations = retriever.kb.relations_with_evidence(entity_id, limit=60)
     except Exception as exc:
-        raise HTTPException(
-            status_code=503, detail=f"Không đọc được cơ sở tri thức: {exc}"
-        ) from exc
+        logger.exception("Failed to read a knowledge graph entity")
+        raise HTTPException(status_code=503, detail=KB_UNREADABLE) from exc
     return {"entity_id": entity_id, "relations": relations}

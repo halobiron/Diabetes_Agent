@@ -92,6 +92,14 @@ class MemoryAgent:
         ("education", "Trình độ học vấn", None, None, "profile", 0),
         ("income", "Mức thu nhập", None, None, "profile", 0),
     )
+    # Favourable ranges for adults: going past one (150 -> 50) is not an improvement.
+    HEALTHY_RANGES = {
+        "bmi": (18.5, 24.9),
+        "bp": (90, 120),
+        "general_health": (1, 1),
+        "mental_health_days": (0, 0),
+        "physical_health_days": (0, 0),
+    }
     MEASURES = ("age", "height_cm", "weight_kg", "bmi", "bp")
 
     @staticmethod
@@ -101,21 +109,15 @@ class MemoryAgent:
             if not polarity or bool(old) == bool(new):
                 return "neutral"
             return "better" if bool(new) == (polarity > 0) else "worse"
-        # Numeric measures where "closer to the reference range / fewer days" is favourable.
-        distance = {
-            "bmi": lambda x: max(18.5 - x, 0, x - 24.9),
-            "bp": lambda x: max(x - 120, 0),
-            "general_health": lambda x: x,
-            "mental_health_days": lambda x: x,
-            "physical_health_days": lambda x: x,
-        }.get(key)
-        if distance is None:
+        if key not in MemoryAgent.HEALTHY_RANGES:
             return "neutral"
-        try:
-            before, after = distance(float(old)), distance(float(new))
-        except (TypeError, ValueError):
-            return "neutral"
-        return "neutral" if before == after else "better" if after < before else "worse"
+        low, high = MemoryAgent.HEALTHY_RANGES[key]
+        before, after = float(old), float(new)
+        if after < before:
+            return "worse" if after < low else "better" if before > high else "neutral"
+        if after > before:
+            return "worse" if after > high else "better" if before < low else "neutral"
+        return "neutral"
 
     def _inputs(self, metadata):
         """What the patient actually answered; model defaults are not facts and stay unknown."""
@@ -223,6 +225,12 @@ class MemoryAgent:
             and model_version == previous_version
             and model_version != "legacy-unversioned"
         )
+        # Symptom scores are not probabilities for a real population; only their level is compared.
+        has_delta = (
+            comparable
+            and not model_version.startswith("symptoms-")
+            and previous.get("probability") is not None
+        )
         context["prediction_comparison"] = {
             "comparable": comparable,
             "previous_model_version": previous_version,
@@ -231,9 +239,7 @@ class MemoryAgent:
             "current_probability": prob,
             "previous_risk": previous.get("risk"),
             "current_risk": risk,
-            "probability_delta": round(prob - previous["probability"], 6)
-            if comparable and previous.get("probability") is not None
-            else None,
+            "probability_delta": round(prob - previous["probability"], 6) if has_delta else None,
             "note": (
                 "Cùng phiên bản mô hình; chênh lệch dự đoán có thể do số đo hoặc thông tin đầu vào thay đổi, "
                 "không xác nhận bệnh tiến triển hay cải thiện."

@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Loader2, Pencil, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { PatientInput } from "@/types/healthcare";
+import { bodyInputError, hasNoSymptoms, validBmi } from "@/lib/profile-form";
 import { symptomInputError, SYMPTOM_QUESTIONS } from "@/lib/symptoms";
 
 import { Avatar, CAST, Say, type CastId, type Mood } from "./agents";
@@ -18,7 +19,6 @@ import { SymptomQuestions } from "./symptom-questions";
 type Props = {
   initialStep?: string | null;
   form: PatientInput;
-  calculatedBmi: number;
   isPending: boolean;
   error: Error | null;
   hasResult: boolean;
@@ -30,7 +30,7 @@ type Props = {
 };
 
 type Reaction = { mood: Mood; text: string };
-type Ctx = { form: PatientInput; set: PatientFieldChange; bmi: number; answer: (reaction?: Reaction | null) => void };
+type Ctx = { form: PatientInput; set: PatientFieldChange; answer: (reaction?: Reaction | null) => void };
 
 type Step = {
   id: string;
@@ -49,6 +49,11 @@ function groupSummary(f: PatientInput, items: GroupItem[], none: string) {
   return on.length ? on.join(", ") : none;
 }
 
+/** Hồ sơ cũ chỉ có BMI. Ô nhập vẫn còn khi người dùng xóa số để gõ lại (null). */
+function usesSavedBmi(form: PatientInput) {
+  return (form.height_cm == null || form.weight_kg == null) && form.bmi !== undefined;
+}
+
 function bmiReaction(bmi: number): Reaction {
   if (bmi < 18.5) return { mood: "think", text: `BMI của bạn khoảng ${bmi.toFixed(1)}, hơi thấp cân.` };
   if (bmi < 23) return { mood: "happy", text: `BMI ${bmi.toFixed(1)}, đẹp lắm, đang ở mức bình thường!` };
@@ -62,11 +67,11 @@ const STEPS: Step[] = [
     cast: "tiep",
     label: "Số đo cơ thể",
     ask: "Chào bạn, mình là Bé Tiếp! Cho mình xin vài số đo cơ bản của bạn nhé. Mình sẽ tự tính BMI giúp bạn.",
-    summary: (f) => `${f.age} tuổi, ${f.sex == null ? "chưa rõ giới tính" : f.sex === "male" ? "nam" : "nữ"}, ${f.height_cm != null && f.weight_kg != null ? `${f.height_cm} cm, ${f.weight_kg} kg` : `BMI ${f.bmi ?? "chưa rõ"}`}, huyết áp ${f.bp}`,
-    body: ({ form, set, bmi }) => (
+    summary: (f) => bodyInputError(f) ?? `${f.age} tuổi, ${f.sex == null ? "chưa rõ giới tính" : f.sex === "male" ? "nam" : "nữ"}, ${f.height_cm != null && f.weight_kg != null ? `${f.height_cm} cm, ${f.weight_kg} kg` : `BMI ${f.bmi}`}, huyết áp ${f.bp}`,
+    body: ({ form, set }) => (
       <div className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Stepper label="Tuổi" unit="tuổi" value={form.age} min={0} max={120} step={1} onChange={(v) => set("age", v)} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Stepper label="Tuổi" unit="tuổi" value={form.age} min={18} max={120} step={1} start={40} onChange={(v) => set("age", v)} />
           <div>
             <div className="field-label mb-1.5">Giới tính</div>
             <div className="grid h-16 grid-cols-2 gap-2">
@@ -74,19 +79,19 @@ const STEPS: Step[] = [
               <Choice active={form.sex === "male"} onClick={() => set("sex", "male")}>Nam</Choice>
             </div>
           </div>
-          <Stepper label="Chiều cao" unit="cm" value={form.height_cm} min={50} max={250} step={1} onChange={(v) => set("height_cm", v)} />
-          <Stepper label="Cân nặng" unit="kg" value={form.weight_kg} min={2} max={300} step={0.5} onChange={(v) => set("weight_kg", v)} />
+          <Stepper label="Chiều cao" unit="cm" value={form.height_cm} min={100} max={250} step={1} start={160} onChange={(v) => set("height_cm", v)} />
+          <Stepper label="Cân nặng" unit="kg" value={form.weight_kg} min={20} max={300} step={0.5} start={60} onChange={(v) => set("weight_kg", v)} />
         </div>
-        {(form.height_cm == null || form.weight_kg == null) && form.bmi != null ? (
+        {usesSavedBmi(form) ? (
           <div className="space-y-2">
-            <Stepper label="BMI đã lưu" unit="kg/m²" value={form.bmi} min={1} max={80} step={0.1} onChange={(v) => set("bmi", v)} />
+            <Stepper label="BMI đã lưu" unit="kg/m²" value={form.bmi ?? null} min={10} max={80} step={0.1} start={22} onChange={(v) => set("bmi", v)} />
             <p className="text-sm text-muted">Hồ sơ cũ chỉ có BMI. Có thể cập nhật BMI hoặc bổ sung chiều cao và cân nặng thực tế.</p>
           </div>
         ) : null}
-        <Stepper label="Huyết áp tâm thu (số trên)" unit="mmHg" value={form.bp} min={0} max={260} step={5} onChange={(v) => set("bp", v)} />
+        <Stepper label="Huyết áp tâm thu (số trên)" unit="mmHg" value={form.bp} min={40} max={260} step={5} start={120} onChange={(v) => set("bp", v)} />
         <div className="flex items-baseline justify-between rounded-2xl bg-canvas px-5 py-3">
-          <span className="text-sm text-muted">{form.height_cm != null && form.weight_kg != null ? "BMI tự tính" : "BMI đã lưu"}</span>
-          <strong className="text-3xl tabular-nums">{bmi.toFixed(1)}</strong>
+          <span className="text-sm text-muted">{usesSavedBmi(form) ? "BMI đã lưu" : "BMI tự tính"}</span>
+          <strong className="text-3xl tabular-nums">{validBmi(form)?.toFixed(1) ?? "—"}</strong>
         </div>
       </div>
     ),
@@ -96,7 +101,7 @@ const STEPS: Step[] = [
     cast: "mo",
     label: "Triệu chứng",
     ask: "Mình là Ông Mô. Chọn triệu chứng bạn đang gặp (nếu có), hoặc chuyển sang Chỉ lối sống.",
-    summary: (f) => f.screening_mode === "symptoms" ? `${SYMPTOM_QUESTIONS.filter(([key]) => typeof f.symptoms?.[key] === "boolean").length}/${SYMPTOM_QUESTIONS.length} mục đã trả lời` : "Chỉ dùng hồ sơ lối sống",
+    summary: (f) => f.screening_mode !== "symptoms" ? "Chỉ dùng hồ sơ lối sống" : hasNoSymptoms(f) ? "Không có triệu chứng, đánh giá theo lối sống" : `${SYMPTOM_QUESTIONS.filter(([key]) => typeof f.symptoms?.[key] === "boolean").length}/${SYMPTOM_QUESTIONS.length} mục đã trả lời`,
     body: ({ form, set }) => <SymptomQuestions form={form} set={set} />,
   },
   {
@@ -162,7 +167,11 @@ const STEPS: Step[] = [
     cast: "chung",
     label: "Cảm nhận chung",
     ask: "Mình là Cô Chứng. Nhìn chung bạn thấy sức khỏe mình thế nào? Phần còn lại không bắt buộc.",
-    summary: (f) => `${f.general_health == null ? "Chưa rõ sức khỏe chung" : GENERAL_HEALTH[f.general_health - 1]}, tinh thần kém ${f.mental_health_days ?? "chưa rõ"} ngày, thể chất kém ${f.physical_health_days ?? "chưa rõ"} ngày`,
+    summary: (f) => [
+      f.general_health == null ? null : `Sức khỏe chung: ${GENERAL_HEALTH[f.general_health - 1]}`,
+      f.mental_health_days == null ? null : `tinh thần kém ${f.mental_health_days} ngày`,
+      f.physical_health_days == null ? null : `thể chất kém ${f.physical_health_days} ngày`,
+    ].filter(Boolean).join(", ") || "Chưa rõ",
     body: ({ form, set, answer }) => (
       <div className="space-y-5">
         <div className="grid grid-cols-5 gap-2">
@@ -185,7 +194,7 @@ const STEPS: Step[] = [
             </button>
           ))}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SliderField label="Ngày tinh thần kém (30 ngày qua)" min={0} max={30} value={form.mental_health_days} valueLabel={`${form.mental_health_days}/30`} onChange={(v) => set("mental_health_days", v)} />
           <SliderField label="Ngày thể chất kém (30 ngày qua)" min={0} max={30} value={form.physical_health_days} valueLabel={`${form.physical_health_days}/30`} onChange={(v) => set("physical_health_days", v)} />
         </div>
@@ -209,11 +218,12 @@ const STEPS: Step[] = [
 
 const SUMMARY_INDEX = STEPS.length;
 
-export function Intake({ form, calculatedBmi, isPending, error, hasResult, onSubmit, onFieldChange, onCancel, initialStep, profileLookup, onLoadProfile }: Props) {
+export function Intake({ form, isPending, error, hasResult, onSubmit, onFieldChange, onCancel, initialStep, profileLookup, onLoadProfile }: Props) {
   const initialIndex = initialStep ? STEPS.findIndex((step) => step.id === initialStep) : -1;
   const [index, setIndex] = useState(initialIndex >= 0 ? initialIndex : hasResult ? SUMMARY_INDEX : 0);
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [fromSummary, setFromSummary] = useState(hasResult && initialIndex >= 0);
+  const [showBodyError, setShowBodyError] = useState(false);
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
@@ -225,12 +235,19 @@ export function Intake({ form, calculatedBmi, isPending, error, hasResult, onSub
   }
 
   async function advance() {
-    if (index === 0 && !(await onLoadProfile())) return;
+    if (index === 0) {
+      if (!(await onLoadProfile())) return;
+      if (bodyInputError(form)) {
+        setShowBodyError(true);
+        return;
+      }
+    }
     go(fromSummary ? SUMMARY_INDEX : index + 1);
   }
 
   const onSummary = index === SUMMARY_INDEX;
-  const symptomError = symptomInputError(form);
+  const bodyError = bodyInputError(form);
+  const symptomError = bodyError ?? symptomInputError(form);
   const step = onSummary ? null : STEPS[index];
 
   function answer(r?: Reaction | null) {
@@ -239,10 +256,10 @@ export function Intake({ form, calculatedBmi, isPending, error, hasResult, onSub
     setReaction(r ?? null);
   }
 
-  const ctx: Ctx = { form, set: onFieldChange, bmi: calculatedBmi, answer };
+  const ctx: Ctx = { form, set: onFieldChange, answer };
   const progress = Math.round((Math.min(index, STEPS.length) / STEPS.length) * 100);
-  const bmiNote = step?.id === "body" ? bmiReaction(calculatedBmi) : null;
-  const shown = reaction ?? bmiNote;
+  const bmi = step?.id === "body" ? validBmi(form) : null;
+  const shown = reaction ?? (bmi == null ? null : bmiReaction(bmi));
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pb-16 pt-8">
@@ -278,7 +295,9 @@ export function Intake({ form, calculatedBmi, isPending, error, hasResult, onSub
 
           <div className="mt-6 space-y-5 rounded-3xl border-2 border-borderSoft bg-panel p-5 shadow-console md:p-6">
             {step.id === "body" ? <ProfileField value={form.patient_id ?? ""} state={profileLookup} onChange={(value) => onFieldChange("patient_id", value)} onLoad={onLoadProfile} /> : null}
-            <fieldset disabled={profileLookup.status === "loading"} className="min-w-0 disabled:opacity-60">{step.body(ctx)}</fieldset>
+            {/* Không khóa khi đang tra mã: số vừa gõ được giữ lại khi hồ sơ nạp về. */}
+            <fieldset className="min-w-0">{step.body(ctx)}</fieldset>
+            {step.id === "body" && showBodyError && bodyError ? <p role="alert" className="text-base font-semibold text-danger">{bodyError}</p> : null}
           </div>
 
           <div className="mt-6 flex items-center justify-between gap-3">
@@ -300,7 +319,7 @@ export function Intake({ form, calculatedBmi, isPending, error, hasResult, onSub
                 <Avatar id={s.cast} size={32} />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-muted">{s.label}</div>
-                  <div className="truncate text-base font-semibold">{s.summary(form)}</div>
+                  <div className="break-words text-base font-semibold">{s.summary(form)}</div>
                 </div>
                 <button
                   type="button"
@@ -318,8 +337,8 @@ export function Intake({ form, calculatedBmi, isPending, error, hasResult, onSub
             <div role="status" className="mt-5 space-y-3 rounded-xl border border-borderSoft bg-panel p-4 text-sm">
               <p>{symptomError}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn-secondary" onClick={() => { setFromSummary(true); go(!form.sex || form.age < 16 || form.age > 90 ? 0 : 1); }}>Bổ sung thông tin</button>
-                <button type="button" className="btn-secondary" onClick={() => onFieldChange("screening_mode", "lifestyle")}>Dùng hồ sơ lối sống</button>
+                <button type="button" className="btn-secondary" onClick={() => { setFromSummary(true); go(bodyError || (form.age ?? 0) > 90 ? 0 : 1); }}>Bổ sung thông tin</button>
+                {bodyError ? null : <button type="button" className="btn-secondary" onClick={() => onFieldChange("screening_mode", "lifestyle")}>Dùng hồ sơ lối sống</button>}
               </div>
             </div>
           ) : null}

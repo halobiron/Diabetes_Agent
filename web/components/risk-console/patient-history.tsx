@@ -287,7 +287,7 @@ export function PatientHistory({ result }: { result: PredictionResult }) {
           role="region"
           aria-label="Bảng thay đổi qua các lần đánh giá; cuộn ngang nếu cần"
           tabIndex={0}
-          className="overflow-x-auto rounded-2xl border border-borderSoft bg-panel"
+          className="relative overflow-x-auto rounded-2xl border border-borderSoft bg-panel"
         >
           <table className="w-full min-w-[34rem] border-separate border-spacing-0 text-left">
             <caption className="sr-only">

@@ -24,7 +24,6 @@ TRAIL_PASSAGE_FIELDS = (
 class FeatureExplainer:
     def __init__(self, risk_model):
         self.risk_model = risk_model
-        self.method = "sensitivity"
         self._shap_explainer = None
         self._build_shap_explainer()
 
@@ -41,20 +40,20 @@ class FeatureExplainer:
                 self.risk_model.model,
                 self.risk_model.training_frame,
             )
-            self.method = "shap"
         except Exception:
             self._shap_explainer = None
-            self.method = "sensitivity"
 
     def explain(self, patient):
         row = self.risk_model.feature_frame(patient)
-        values = self._shap_values(row)
+        method, values = "shap", self._shap_values(row)
         if values is None:
-            values = self._sensitivity_values(row)
+            method, values = "sensitivity", self._sensitivity_values(row)
 
         defaulted = set(patient.get("defaulted_fields", []))
         impacts = []
         for feature, value, impact in zip(self.risk_model.feature_names, row.iloc[0], values):
+            if feature in defaulted:  # NaN in the row, which JSON cannot carry.
+                value = self.risk_model.default_values.get(feature, 0.0)
             if np.isclose(impact, 0.0):
                 direction = "no effect"
             else:
@@ -66,22 +65,22 @@ class FeatureExplainer:
                     "impact": float(impact),
                     "direction": direction,
                     "magnitude": abs(float(impact)),
-                    # True when the caller gave no value, so `value` is the model's default.
+                    # True when the caller gave no value; `value` is then only a placeholder.
                     "defaulted": feature in defaulted,
                 }
             )
 
         impacts.sort(key=lambda item: item["magnitude"], reverse=True)
         return {
-            "method": self.method,
-            "method_note": METHOD_NOTES[self.method],
+            "method": method,
+            "method_note": METHOD_NOTES[method],
             "features": impacts,
             # Accepted measurements that no feature consumes directly (e.g. bp in mmHg).
             "inputs_not_in_model": self.risk_model.inputs_not_in_model(patient),
         }
 
     def _shap_values(self, row):
-        if self._shap_explainer is None:
+        if self._shap_explainer is None or row.isna().any(axis=None):
             return None
 
         try:
@@ -107,6 +106,9 @@ class FeatureExplainer:
         training_medians = self.risk_model.training_frame.median(numeric_only=True).to_dict()
 
         for feature in self.risk_model.feature_names:
+            if row[feature].isna().iloc[0]:  # Not answered: nothing here drove the score.
+                values.append(0.0)
+                continue
             # Integer symptom columns can have a fractional training median.
             # pandas 3 rejects assigning that reference into an int64 column.
             baseline_row = row.astype(float)

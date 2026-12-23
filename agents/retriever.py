@@ -3,6 +3,7 @@ import re
 
 import numpy as np
 
+from tools.chat_triage import triage
 from tools.neo4j_kb import KnowledgeGraph, create_driver
 from tools.semantic_embeddings import SemanticEmbeddingModel
 from tools.vietnamese import RISK_LABELS
@@ -260,7 +261,8 @@ class RetrievalAgent:
     def ask(self, question, n_results=5):
         """Answer a free-text question from the KB and return the full retrieval trace.
 
-        Steps: embed the question, rank every passage by cosine similarity, drop those below
+        A dangerous situation (see `tools/chat_triage.py`) gets its fixed reply first. Otherwise:
+        embed the question, rank every passage by cosine similarity, drop those below
         the relevance floor, then boost passages that the graph links to risk factors named in
         the question (risk links and intervention / test links). The answer is stitched from the
         question-closest sentences of the top passages (no LLM), each cited.
@@ -277,8 +279,17 @@ class RetrievalAgent:
             "graph_boost": ASK_GRAPH_BOOST,
             "withheld_dosing_passages": len(self.withheld),
         }
-        if not question or not trace["passages_in_index"]:
-            return {"answer": NO_ANSWER, "citations": [], "status": "none", "trace": trace}
+        danger, warning = triage(question) or (None, None)
+        if danger:
+            trace["triage"] = danger
+        without_passages = {
+            "answer": warning or NO_ANSWER,
+            "citations": [],
+            "status": "urgent" if danger else "none",
+            "trace": trace,
+        }
+        if danger not in (None, "stop_medication") or not question or not self.ids:
+            return without_passages
 
         question_vector = self.embedding_model.embed_text(question)
         semantic = self._scores(question_vector)
@@ -312,10 +323,11 @@ class RetrievalAgent:
         trace["graph_linked"] = sum(1 for c in ranked if c["graph_boost"])
 
         if not citations:
-            return {"answer": NO_ANSWER, "citations": [], "status": "none", "trace": trace}
+            return without_passages
         status = evidence_status(citations)
         shown = citations[:ANSWER_PASSAGES]
-        lines = ["Theo các tài liệu y khoa trong cơ sở tri thức:"]
+        lines = [f"{warning}\n"] if warning else []
+        lines.append("Theo các tài liệu y khoa trong cơ sở tri thức:")
         for number, item in enumerate(shown, start=1):
             text = focused_excerpt(
                 item["text"], question_vector, self._sentence_embedder(item["evidence_id"])
@@ -335,9 +347,11 @@ class RetrievalAgent:
         item = self.evidence.get(evidence_id)
         if item is None:
             return None
+        source, section = item["source_title"], item["section"]
         return {
             "evidence_id": evidence_id,
-            "title": f"{item['source_title']} — {item['section']}",
+            # Some passages have no section of their own and carry the source title there.
+            "title": source if section in (None, "", source) else f"{source} — {section}",
             "text": item["text"],
             "source_id": item["source_id"],
             "source_title": item["source_title"],

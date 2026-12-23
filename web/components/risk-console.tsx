@@ -5,18 +5,18 @@ import { ArrowLeft, Stethoscope } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { createPrediction, fetchPatientProfile } from "@/lib/api";
+import { assessmentInput, mergeSavedProfile } from "@/lib/profile-form";
 import type { AskableField, PatientInput, PredictionResult } from "@/types/healthcare";
 
 import { Avatar, CAST, type CastId } from "./risk-console/agents";
 import { Assessment } from "./risk-console/assessment";
 import { ChatPanel } from "./risk-console/chat";
-import { DEFAULT_INPUT } from "./risk-console/constants";
+import { BLANK_INPUT } from "./risk-console/constants";
 import { Hero } from "./risk-console/hero";
 import { InputReview } from "./risk-console/input-review";
 import { missingFollowupFields } from "./risk-console/followup-fields";
 import { GroupedFollowup } from "./risk-console/grouped-followup";
 import { FollowupChange, NextQuestion } from "./risk-console/next-question";
-import { calculateBmi } from "./risk-console/utils";
 import { Intake } from "./risk-console/intake";
 import type { ProfileLookupState } from "./risk-console/profile-field";
 
@@ -31,7 +31,7 @@ export function RiskConsole() {
 }
 
 function RiskConsoleInner() {
-  const [form, setForm] = useState<PatientInput>(DEFAULT_INPUT);
+  const [form, setForm] = useState<PatientInput>(BLANK_INPUT);
   const [view, setView] = useState<"form" | "result">("form");
   const [lastResult, setLastResult] = useState<PredictionResult | null>(null);
   const [lastInput, setLastInput] = useState<PatientInput | null>(null);
@@ -58,17 +58,21 @@ function RiskConsoleInner() {
 
   const result = lastResult;
   const groupedFields = result ? missingFollowupFields(result) : [];
-  const calculatedBmi = form.height_cm != null && form.weight_kg != null
-    ? calculateBmi(form.height_cm, form.weight_kg) : form.bmi ?? 0;
 
   function updateField<K extends keyof PatientInput>(key: K, value: PatientInput[K]) {
     if (key === "patient_id" && value !== form.patient_id) {
+      const leavingProfile = loadedProfileId.current !== null;
       profileSequence.current += 1;
       pendingProfile.current = null;
       loadedProfileId.current = null;
       setProfileLookup({ status: "idle" });
+      if (!leavingProfile) {
+        // Nothing here belongs to another patient yet: keep what was just typed.
+        setForm((current) => ({ ...current, patient_id: value as string }));
+        return;
+      }
       // Switching IDs must never carry another patient's values or result into a new assessment.
-      setForm({ ...DEFAULT_INPUT, patient_id: value as string });
+      setForm({ ...BLANK_INPUT, patient_id: value as string });
       setLastResult(null);
       setLastInput(null);
       setUpdatedFrom(null);
@@ -97,9 +101,10 @@ function RiskConsoleInner() {
           return true;
         }
         loadedProfileId.current = id;
-        setForm({ ...profile.input, patient_id: profile.patient_id });
+        // `current` also holds what was typed while the profile was loading.
+        setForm((current) => ({ ...mergeSavedProfile(BLANK_INPUT, current, profile.input), patient_id: profile.patient_id }));
         const savedAt = new Date(profile.saved_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-        setProfileLookup({ status: "loaded", message: `Đã nạp hồ sơ lần ${savedAt}. Bạn chỉ cần cập nhật thông tin thay đổi.` });
+        setProfileLookup({ status: "loaded", message: `Đã nạp hồ sơ lần ${savedAt}. Bạn chỉ cần cập nhật thông tin thay đổi; các mục vừa nhập được giữ nguyên.` });
         setEditStep("body");
         setView("form");
         return true;
@@ -119,7 +124,7 @@ function RiskConsoleInner() {
   function submit() {
     if (profileLookup.status === "loading" || profileLookup.status === "error") return;
     setUpdatedFrom(null);
-    mutation.mutate(form);
+    mutation.mutate(assessmentInput(form));
   }
 
   function answerQuestion(answer: Partial<PatientInput>) {
@@ -154,12 +159,11 @@ function RiskConsoleInner() {
       {mutation.isPending && view === "form" ? <WorkingOverlay /> : null}
 
       {view === "form" || !result ? (
-        <div className="mx-auto grid w-full max-w-6xl lg:grid-cols-[minmax(0,40rem)_minmax(20rem,1fr)] lg:gap-10">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,40rem)_minmax(20rem,1fr)] lg:gap-10">
           <Intake
             key={`${result?.request_id ?? "new"}:${editStep ?? "default"}`}
             initialStep={editStep}
             form={form}
-            calculatedBmi={calculatedBmi}
             isPending={mutation.isPending}
             error={mutation.error}
             hasResult={result !== null}

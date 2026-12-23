@@ -284,7 +284,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="healthcare-step12-") as temp:
         work_dir = Path(temp)
         isolated = {
-            "OPENAI_API_KEY": "",
+            "GEMINI_API_KEY": "",
             "API_TOKEN": "",
             "REQUIRE_API_TOKEN": "false",
             "NEO4J_PASSWORD": os.getenv("NEO4J_PASSWORD", ""),

@@ -107,7 +107,7 @@ export function InputScoreDetails({ result }: { result: PredictionResult }) {
         <p className="mt-3">Điểm quy ước hiện tại: {format(result.safety.confidence_score * 100)}/100. Bắt đầu từ 100 điểm, sau đó trừ:</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {reasons.map((reason) => (
-            <li key={reason.code}>{reason.code === "defaulted_inputs" ? "Các mục dùng giá trị mặc định" : reason.code === "bp_outside_check_range" ? "Huyết áp ngoài khoảng kiểm tra đầu vào" : "BMI ngoài khoảng kiểm tra đầu vào"}: {format(reason.penalty * 100)} điểm.</li>
+            <li key={reason.code}>{reason.code === "defaulted_inputs" ? "Các mục chưa có câu trả lời" : reason.code === "bp_outside_check_range" ? "Huyết áp ngoài khoảng kiểm tra đầu vào" : "BMI ngoài khoảng kiểm tra đầu vào"}: {format(reason.penalty * 100)} điểm.</li>
           ))}
         </ul>
         <p className="mt-3">Đây là quy tắc kiểm tra đầu vào, không phải tỷ lệ dự đoán đúng. Xác nhận số đo chỉ ghi nhận câu trả lời của bạn, không tự tăng điểm hay bỏ cảnh báo.</p>

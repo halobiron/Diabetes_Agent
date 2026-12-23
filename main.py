@@ -25,7 +25,6 @@ def build_agent():
 
     explainer = ExplanationAgent()
     recommender = RecommendationAgent()
-    # Patient history is looked up by ID; it does not need similarity scales.
     memory = MemoryAgent(CHROMA_PATH)
     feature_explainer = FeatureExplainer(model)
     retriever = RetrievalAgent.from_settings(settings)

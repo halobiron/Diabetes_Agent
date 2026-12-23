@@ -62,7 +62,7 @@ PDF mô tả 8 agent; mã nguồn gộp một số vai trò thành công cụ do
 
 | Agent trong PDF | Trong mã nguồn | Ghi chú |
 |---|---|---|
-| Patient Data Agent | `PatientRequest` (Pydantic) trong `api/app.py` + `RiskModel.assess` | Không phải agent riêng: kiểm tra đầu vào và điền giá trị mặc định ở API/mô hình. Dữ liệu sai trả HTTP 422 và dừng luồng. |
+| Patient Data Agent | `PatientRequest` (Pydantic) trong `api/app.py` + `RiskModel.assess` | Không phải agent riêng: kiểm tra đầu vào ở API; mục tùy chọn bỏ trống được lấy trung bình trên người cùng độ tuổi, không điền giá trị giả định. Dữ liệu sai trả HTTP 422 và dừng luồng. |
 | DL Prediction Agent | `agents/diagnosis_agent.py` (`DiagnosisAgent`) | Agent thật; gọi MLP đã huấn luyện. |
 | Rule-Based Agent | `tools/rules.py`, `tools/safety.py` (`SafetyGuard`) | Thành phần do Orchestrator gọi, không phải agent độc lập. |
 | KG/RAG Agent | `agents/retriever.py` (`RetrievalAgent`), nằm trong `AdvisorAgent` | Agent thật. |
@@ -100,14 +100,14 @@ flowchart LR
 | Dữ liệu và huấn luyện | 253.680 mẫu, 21 đặc trưng BRFSS; chia train/validation/test 60/20/20; `models/training_pipeline.py`, `models/mlp.py`. Chọn mô hình và ngưỡng bằng validation, đánh giá cuối trên test. |
 | **Agent chẩn đoán** | `agents/diagnosis_agent.py`. Gọi `RiskModel.assess` (MLP đã hiệu chuẩn), phân mức nguy cơ theo ngưỡng 0,23906 và gọi `FeatureExplainer`. Mô hình lỗi thì không trả xác suất giả; chỉ phần giải thích đặc trưng có phương án dự phòng. |
 | **Agent tư vấn** | `agents/advisor_agent.py`. Gọi `RetrievalAgent` (RAG + KB), `RecommendationAgent`, `ExplanationAgent`. Lỗi truy xuất thì giữ bằng chứng trước đó; lỗi tạo văn bản thì dùng nội dung cố định. |
-| **Agent điều phối** | `agents/orchestrator.py`. Gọi lần lượt hai agent, truyền kết quả giữa chúng, chạy `SafetyGuard`, cho các thành phần bất đồng trao đổi (`agents/dialogue.py`), chạy `QPolicy` tối đa 3 bước, và ghi lỗi thành phần vào `degraded`. Mỗi bước trong `trace.steps` có trường `agent` cho biết agent nào thực hiện. |
+| **Agent điều phối** | `agents/orchestrator.py`. Gọi lần lượt hai agent, truyền kết quả giữa chúng, chạy `SafetyGuard`, cho các thành phần bất đồng trao đổi (`agents/dialogue.py`), chạy `QPolicy` tối đa 2 bước, và ghi lỗi thành phần vào `degraded`. Mỗi bước trong `trace.steps` có trường `agent` cho biết agent nào thực hiện. |
 | RiskModel | `models/risk_model.py` nạp `artifacts/risk_model.joblib`: MLP đã hiệu chuẩn, trả xác suất, nhãn theo ngưỡng và mức rủi ro. Glucose không thuộc đầu vào mô hình BRFSS. |
 | RetrievalAgent | `agents/retriever.py` dùng `BAAI/bge-m3` (fp16 khi có GPU), chỉ mục vector numpy trong bộ nhớ và liên kết đồ thị để xếp hạng bằng chứng. Hàm `retrieve` phục vụ luồng chẩn đoán; hàm `ask` phục vụ chat và trả cả vết truy xuất. Chi tiết: [giải thích RAG](rag_giai_thich.md). |
 | KB | `tools/neo4j_kb.py`: `KnowledgeGraph` truy vấn Neo4j cho ứng dụng, đánh giá RAG, kiểm thử tích hợp và báo cáo. Neo4j là nguồn sự thật; `collect_corpus.py` làm mới nguồn và đoạn bằng chứng từ web/PDF, giữ thực thể và quan hệ tuyển chọn trong Neo4j. KB gồm 20 thực thể, 35 quan hệ, 148 đoạn bằng chứng, 12 nguồn (11 tiếng Việt, 1 tiếng Anh; 4 nguồn đọc từ PDF, còn lại đọc từ web). Mỗi nguồn có `lang`, và câu trả lời tiếng Việt đánh dấu đoạn trích từ nguồn tiếng Anh. `artifacts/kb_diabet.cypher` là bản seed trong Git để dựng/nạp lại KB; `export_kb_cypher.py` cập nhật nó từ Neo4j. |
-| Chat RAG | `POST /v1/chat` trong `api/app.py` và panel "Hỏi đáp" trong `web/components/risk-console/chat.tsx`. Trả câu trả lời có trích dẫn, và từ chối khi không đoạn nào đạt ngưỡng liên quan 0,55 (`CHAT_MIN_RELEVANCE`; luồng đánh giá bệnh nhân dùng 0,5, xem [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md)). |
+| Chat RAG | `POST /v1/chat` trong `api/app.py` và panel "Hỏi đáp" trong `web/components/risk-console/chat.tsx`. Tình huống nguy hiểm (ý định tự hại, dấu hiệu cấp cứu, đường huyết rất cao/thấp, dùng nhầm hoặc quá liều, tự ngưng thuốc) được `tools/chat_triage.py` nhận ra trước khi tìm tài liệu và nhận câu trả lời cố định. Còn lại trả câu trả lời có trích dẫn, và từ chối khi không đoạn nào đạt ngưỡng liên quan 0,55 (`CHAT_MIN_RELEVANCE`; luồng đánh giá bệnh nhân dùng 0,5, xem [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md)). |
 | SafetyGuard và luật | `tools/safety.py`, `tools/rules.py`: cảnh báo, mức chuyển tuyến, xử lý xung đột và điểm chất lượng dữ liệu. Luật có quyền ưu tiên so với dự đoán và policy RL. |
-| QPolicy và StateTracker | `rl/policy.py`, `rl/environment.py`, `rl/state_tracker.py`: Q-learning lưu tại `artifacts/support_policy.json`; chọn hỏi glucose, truy xuất thêm, khuyến nghị hoặc chuyển bác sĩ. Reward gồm điểm phân loại mức xử trí và phần thưởng giảm entropy khi thu thập thông tin; `StateTracker` gom trạng thái cho policy. Huấn luyện bằng phản hồi mô phỏng. |
-| RecommendationAgent | `agents/recommender.py` nhận bằng chứng, ca tương tự, tác động đặc trưng và kết quả luật để tạo khuyến nghị có trích dẫn; dùng OpenAI khi có key, văn bản dự phòng khi không có key hoặc lỗi LLM. |
+| QPolicy và StateTracker | `rl/policy.py`, `rl/environment.py`, `rl/state_tracker.py`: Q-learning lưu tại `artifacts/support_policy.json`; chọn truy xuất thêm, khuyến nghị hoặc chuyển bác sĩ. Reward gồm điểm phân loại mức xử trí và phần thưởng giảm entropy khi thu thập thông tin; `StateTracker` gom trạng thái cho policy. Huấn luyện bằng phản hồi mô phỏng. |
+| RecommendationAgent | `agents/recommender.py` nhận bằng chứng, ca tương tự, tác động đặc trưng và kết quả luật để tạo khuyến nghị có trích dẫn; dùng Gemini khi có `GEMINI_API_KEY`, văn bản dự phòng khi không có key hoặc lỗi LLM. |
 | ExplanationAgent | `agents/explainer.py` chạy sau cùng để giải thích theo kết quả luật và trạng thái bằng chứng cuối; hỗ trợ LLM và văn bản dự phòng. |
 | FeatureExplainer | `tools/explainability.py`: độ nhạy đối với MLP hiện tại, SHAP chỉ cho mô hình tuyến tính; đánh dấu trường tự điền và đầu vào không thuộc mô hình. |
 | MemoryAgent | `memory/store.py`: lưu dự đoán và tìm hồ sơ tương tự bằng khoảng cách các chỉ số; `outcome_confirmed=false`, không coi dự đoán cũ là kết quả bệnh đã xác nhận. |
@@ -119,7 +119,7 @@ flowchart LR
 2. **Agent chẩn đoán:** MLP dự đoán; hệ thống xác định nhãn nhị phân và mức rủi ro theo ngưỡng trong artifact, rồi tính độ nhạy của đặc trưng.
 3. **Agent điều phối** tìm ca tương tự. **Agent tư vấn** truy xuất bằng chứng KB/RAG.
 4. Đánh giá trạng thái bằng chứng, áp dụng bộ luật, sau đó Agent tư vấn tạo khuyến nghị.
-5. Nếu có policy, Agent điều phối chạy tối đa 3 bước. Tìm thêm bằng chứng thực sự gọi lại Agent tư vấn, luật và khuyến nghị. Yêu cầu đo glucose được trả về làm bước tiếp theo để người dùng thực hiện.
+5. Nếu có policy, Agent điều phối chạy tối đa 2 bước. Tìm thêm bằng chứng thực sự gọi lại Agent tư vấn, luật và khuyến nghị.
 6. Luật giữ quyền ưu tiên: policy không được hạ mức chuyển tuyến đã được luật yêu cầu.
 7. Agent tư vấn giải thích kết quả cuối; MemoryAgent lưu dự đoán. API ghi audit và trả kết quả cho giao diện.
 
@@ -129,7 +129,7 @@ Lỗi thành phần tùy chọn có nội dung dự phòng và được công b�
 
 - Bắt buộc cấu hình `NEO4J_PASSWORD` và kết nối được Neo4j theo `NEO4J_URI`. Nạp `artifacts/kb_diabet.cypher` vào Neo4j trước khi chạy ứng dụng, đánh giá hoặc kiểm thử tích hợp. Biến môi trường phải được nạp từ `.env` trước khi chạy script; kiểm thử và notebook báo cáo tự nạp `.env` của dự án.
 - Bắt buộc có mô hình đã huấn luyện tại `MODEL_ARTIFACT_PATH`. Thiếu artifact thì khởi tạo báo lỗi. Dữ liệu BRFSS nằm ở `data/train/`, câu hỏi đánh giá RAG ở `data/eval/`; tri thức đã xử lý nằm trong Neo4j.
-- Không có `OPENAI_API_KEY`: vẫn chạy được dự đoán, KB/RAG, chat, luật, policy, memory và hai agent tạo văn bản bằng nội dung dự phòng.
+- Không có khóa LLM (`GEMINI_API_KEY`): vẫn chạy được dự đoán, KB/RAG, chat, luật, policy, memory và hai agent tạo văn bản bằng nội dung dự phòng.
 - MLP hiện tại: test ROC AUC 0,82581, F1 0,46543; xem [model card](../artifacts/model_card.md).
 - RL dùng phản hồi mô phỏng; xem [môi trường và đánh giá policy](reinforcement_learning.md).
 - Cách chạy và bằng chứng kiểm tra: [kiểm thử và demo](kiem_thu_va_demo.md), [KB Neo4j](neo4j_kb.md), [giải thích RAG](rag_giai_thich.md).

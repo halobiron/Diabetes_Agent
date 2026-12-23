@@ -19,6 +19,7 @@ import { Markdown } from "./markdown";
 import { ModelStrip } from "./model-strip";
 import { PatientHistory } from "./patient-history";
 import { WhatIf } from "./what-if";
+import { hasDangerousMeasurement } from "./utils";
 
 const ESCALATION_TITLE = {
   routine_followup: "Cần lưu ý",
@@ -38,19 +39,20 @@ type TabMeta = { id: TabId; label: string; cast: CastId; count?: number; alert?:
 export function Assessment({ result, scales }: { result: PredictionResult; scales: MeasurementScale[] }) {
   const { actions, evidence, note } = useMemo(() => assessmentContent(result), [result]);
   const urgent = result.safety.alerts.length > 0;
+  const danger = hasDangerousMeasurement(result);
 
   const tabs: TabMeta[] = [
     { id: "explain", label: "Vì sao", cast: "mo", intro: "Các yếu tố khiến mô hình ra kết quả này." },
     ...(result.memory_context ? [{ id: "history" as const, label: "Lịch sử", cast: "nho" as const, intro: "Thói quen và chỉ số nào bạn đã đổi qua từng lần đánh giá. Mục nào không đổi thì tôi không nhắc lại." }] : []),
     { id: "evidence", label: "Bằng chứng", cast: "chung", count: evidence.length || undefined, intro: "Hướng dẫn y khoa sát với hồ sơ của bạn." },
     { id: "kb", label: "Tri thức", cast: "nho", intro: "Phần tô nổi là phần đã dùng cho hồ sơ của bạn." },
-    { id: "safety", label: "An toàn", cast: "luat", alert: urgent, intro: urgent ? "Có số đo cần chú ý, xem trước nhé." : "Số đo thực tế đối chiếu với luật an toàn." },
+    { id: "safety", label: "An toàn", cast: "luat", alert: urgent, intro: danger ? "Có số đo cần chú ý, xem trước nhé." : "Số đo thực tế đối chiếu với luật an toàn." },
     ...(result.what_if ? [{ id: "whatif" as const, label: "Nếu thay đổi", cast: "goi" as const, intro: "Nếu đổi một thói quen, nguy cơ thay đổi ra sao?" }] : []),
     { id: "ask", label: "Hỏi đáp", cast: "tiep", intro: "Hỏi về bệnh, có dẫn nguồn." },
     { id: "tech", label: "Kỹ thuật", cast: "tiep", intro: "Mô hình đã chấm và cách cả đội làm việc." },
   ];
-  const [selected, setSelected] = useState<TabId>(urgent ? "safety" : "explain");
-  const [visited, setVisited] = useState<Set<TabId>>(new Set<TabId>([urgent ? "safety" : "explain"]));
+  const [selected, setSelected] = useState<TabId>(danger ? "safety" : "explain");
+  const [visited, setVisited] = useState<Set<TabId>>(new Set<TabId>([danger ? "safety" : "explain"]));
   const current = tabs.some((t) => t.id === selected) ? selected : "explain";
 
   function select(id: TabId) {
@@ -199,7 +201,8 @@ function SafetyBanner({ result, scales, onOpen }: { result: PredictionResult; sc
 
 function ExplainTab({ result }: { result: PredictionResult }) {
   const features = useMemo(
-    () => result.feature_explanation.features.slice().sort((a, b) => b.magnitude - a.magnitude).slice(0, 8),
+    // Mục chưa trả lời chỉ mang giá trị giữ chỗ, không phải thông tin của người dùng.
+    () => result.feature_explanation.features.filter((f) => !f.defaulted).sort((a, b) => b.magnitude - a.magnitude).slice(0, 8),
     [result.feature_explanation.features],
   );
   return (

@@ -76,7 +76,7 @@ export function GroupedFollowup({ result, input, skipped, pending, error, onAnsw
           </fieldset>
           {error ? <p role="alert" className="mt-3 text-sm text-danger">{error.message} Các lựa chọn của bạn vẫn được giữ để thử lại.</p> : null}
         </form>
-      ) : <p role="status" className="mt-3 text-sm text-muted">Còn {fields.length} mục đang dùng giá trị mặc định.</p>}
+      ) : <p role="status" className="mt-3 text-sm text-muted">Còn {fields.length} mục chưa có câu trả lời.</p>}
       <InputScoreDetails result={result} />
     </section>
   );

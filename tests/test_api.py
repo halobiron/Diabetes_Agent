@@ -7,13 +7,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory, knowledge_graph):
-    test_dir = tmp_path_factory.mktemp("api")
+def client(knowledge_graph):
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("OPENAI_API_KEY", "")
+        patch.setenv("GEMINI_API_KEY", "")
         patch.setenv("REQUIRE_API_TOKEN", "false")
-        patch.setenv("CHROMA_PATH", str(test_dir / "chroma"))
-        patch.setenv("LOG_DIR", str(test_dir / "logs"))
         patch.setenv("MODEL_ARTIFACT_PATH", str(PROJECT_ROOT / "artifacts/risk_model.joblib"))
         import main
         from agents.retriever import CHAT_MIN_RELEVANCE, RetrievalAgent
@@ -35,6 +32,9 @@ def client(tmp_path_factory, knowledge_graph):
 
 
 def test_health_endpoint(client):
+    from api.app import _get_agent
+
+    _get_agent()  # reported as "starting" until the agent is ready
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
@@ -53,11 +53,12 @@ def test_followup_answer_feeds_the_model_and_is_not_asked_again(client):
 
 
 def test_fields_outside_the_request_schema_do_not_change_the_prediction(client):
+    """They are refused by name: a dropped `glucose: 300` or a typo would look like it counted."""
     profile = {"age": 45, "bmi": 27, "bp": 120}
-    plain = client.post("/v1/predict", json=profile).json()
-    with_glucose = client.post("/v1/predict", json={**profile, "glucose": 300}).json()
-    assert with_glucose["probability"] == plain["probability"]
-    assert with_glucose["safety"]["escalation"] == plain["safety"]["escalation"]
+    for extra in ({"glucose": 300}, {"smokr": True}):
+        response = client.post("/v1/predict", json={**profile, **extra})
+        assert response.status_code == 422
+        assert next(iter(extra)) in response.json()["detail"][0]["msg"]
 
 
 def test_urgent_escalation_suppresses_the_followup_question(client):
@@ -67,6 +68,9 @@ def test_urgent_escalation_suppresses_the_followup_question(client):
 
 
 def test_v1_health_endpoint(client):
+    from api.app import _get_agent
+
+    _get_agent()
     response = client.get("/v1/health")
     assert response.status_code == 200
     body = response.json()
