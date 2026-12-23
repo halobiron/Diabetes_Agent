@@ -15,14 +15,13 @@ function bandRange(band: MeasurementBand) {
 }
 
 export function MeasurementScales({ scales }: { scales: MeasurementScale[] }) {
-  const shown = scales;
-  if (!shown.length) return null;
+  if (!scales.length) return null;
   return (
     <section aria-labelledby="measurement-heading" className="min-w-0">
       <h2 id="measurement-heading" className="text-sm font-bold">Chỉ số của bạn trên thang tham khảo</h2>
       <p className="mt-1 text-xs leading-5 text-muted">Vị trí số đo hiện tại, tách biệt với xác suất của mô hình. Mốc chỉ để tham khảo, không phải kết luận chẩn đoán.</p>
       <div className="mt-4 grid min-w-0 gap-6 md:grid-cols-2">
-        {shown.map((scale) => <Scale key={scale.key} scale={scale} />)}
+        {scales.map((scale) => <Scale key={scale.key} scale={scale} />)}
       </div>
     </section>
   );

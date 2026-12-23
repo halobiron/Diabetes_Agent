@@ -1,8 +1,16 @@
 import pytest
 
+from agents import retriever as retriever_module
 from agents.recommender import RecommendationAgent
-from agents.retriever import RetrievalAgent, evidence_status
+from agents.retriever import evidence_status
 from tools.local_embeddings import LocalEmbeddingModel
+
+
+class RetrievalAgent(retriever_module.RetrievalAgent):
+    """The embeddings below carry no meaning, so questions are never triaged here."""
+
+    def __init__(self, *args, **options):
+        super().__init__(*args, triage=lambda question, vector: None, **options)
 
 
 class WordEmbeddings(LocalEmbeddingModel):
@@ -107,8 +115,8 @@ def test_from_settings_propagates_neo4j_error_and_closes_driver(monkeypatch):
 
 def test_graph_error_at_query_time_degrades_to_semantic_only(knowledge_graph):
     class FlakyKB:
-        def risk_factor_names(self):
-            return knowledge_graph.risk_factor_names()
+        def risk_factor_terms(self):
+            return knowledge_graph.risk_factor_terms()
 
         def all_evidence(self):
             return knowledge_graph.all_evidence()
@@ -179,13 +187,37 @@ def test_dosing_passages_are_detected_but_diagnostic_cutoffs_are_not():
     assert not is_dosing_text("community-based programs")
 
 
+@pytest.mark.parametrize(
+    "text, hidden",
+    [
+        ("Dùng đúng liều lượng thuốc theo hướng dẫn, không tự ý thay đổi liều lượng.", False),
+        ("Số liều và khoảng cách giữa các liều vaccine theo khuyến cáo.", False),
+        ("Liều khởi đầu là Glucophage 500 mg / ngày sau đó tăng dần.", True),
+        ("Tăng liều lượng insulin khi đường huyết còn cao.", True),
+        ("Giảm liều hoặc dừng thuốc nếu BMI <23.", True),
+        ("Gliclazide 30 mg, ngày uống hai lần trước ăn.", True),
+        ("The recommended starting dose of saxagliptin is 5 mg.", True),
+        ("Take acarbose 25 mg three times a day with meals.", True),
+        ("Your doctor may lower your insulin dose before surgery.", True),
+        ("Ask your doctor whether changing the dose is needed.", False),
+        ("Aim for less than 2,300 mg of sodium a day.", False),
+        ("Diabetes is a fasting glucose of 126 mg/dL or more on two tests.", False),
+    ],
+)
+def test_mentioning_a_dose_is_not_giving_one(text, hidden):
+    from agents.retriever import is_dosing_text
+
+    assert is_dosing_text(text) is hidden
+
+
 def test_dosing_passages_are_never_returned_to_users(retriever):
     assert retriever.withheld
     patient = {}
     contexts = retriever.retrieve(patient, "High", FEATURES, n_results=50, broaden=True)
     assert not {c["evidence_id"] for c in contexts} & retriever.withheld
 
-    answer = retriever.ask("Liều insulin khởi đầu là bao nhiêu?", n_results=50)
+    answer = retriever.ask("Metformin điều trị tiền đái tháo đường khi nào?", n_results=50)
+    assert answer["citations"]
     assert not {c["evidence_id"] for c in answer["citations"]} & retriever.withheld
     assert answer["trace"]["withheld_dosing_passages"] == len(retriever.withheld)
 
@@ -201,6 +233,43 @@ def test_chat_uses_its_own_relevance_floor(knowledge_graph):
     refused = strict.ask(question)
     assert refused["citations"] == [] and refused["trace"]["min_relevance"] == 0.99
     assert strict.retrieve({}, "Low", {"features": []})  # the patient flow keeps its own floor
+
+
+def test_questions_inside_a_passage_are_neither_matched_nor_quoted():
+    from agents.retriever import focused_excerpt, sentence_pairs
+
+    asks = "Người tiểu đường có ăn cơm được không ?"
+    text = f"{asks} Nên ăn lượng vừa phải. Nên ăn kèm rau."
+
+    assert sentence_pairs(text) == ["Nên ăn lượng vừa phải. Nên ăn kèm rau."]
+    assert sentence_pairs(asks) == [asks]
+    same = lambda sentences: [[1.0] for _ in sentences]  # noqa: E731
+    assert "?" not in focused_excerpt(text, [1.0], same, limit=50)
+
+
+def test_a_caveat_is_quoted_with_the_sentence_it_limits():
+    from agents.retriever import focused_excerpt
+
+    used = "Khổ qua được dùng ở nhiều nước."
+    claim = "Nghiên cứu trên động vật chứng minh hiệu quả của khổ qua."
+    caveat = "Tuy nhiên những nghiên cứu trên người còn rất hạn chế."
+    filler = "Trà xanh có chất chống oxy hóa. " * 6
+
+    def embed(sentences):
+        return [[{used: 1.0, claim: 0.9}.get(s, 0.0)] for s in sentences]
+
+    # the claim fits the limit, the caveat does not: it is quoted anyway, and nothing after it
+    quoted = focused_excerpt(f"{filler}{used} {claim} {caveat} {filler}", [1.0], embed, limit=100)
+    assert quoted == f"… {used} {claim} {caveat} …"
+
+
+def test_a_doctor_title_does_not_end_a_sentence():
+    from agents.retriever import split_sentences
+
+    assert split_sentences("Theo ThS. BS. Lê A, nên tiêm. Hỏi bác sĩ.") == [
+        "Theo ThS. BS. Lê A, nên tiêm.",
+        "Hỏi bác sĩ.",
+    ]
 
 
 def test_focused_excerpt_keeps_the_sentence_that_answers_the_question():
@@ -236,7 +305,7 @@ def linked_evidence(kb, factor):
 )
 def test_chat_boosts_exactly_the_factor_graph_links(knowledge_graph, question, factor):
     agent = RetrievalAgent(knowledge_graph, WordEmbeddings(), min_relevance=0.0)
-    reply = agent.ask(question, n_results=200)
+    reply = agent.ask(question, n_results=1000)
 
     risk, support = linked_evidence(knowledge_graph, factor)
     boosted = {c["evidence_id"] for c in reply["citations"] if c["graph_boost"]}
@@ -254,7 +323,7 @@ def test_risk_lookup_error_keeps_the_other_graph_links(knowledge_graph):
             raise ConnectionError("lost connection")
 
     agent = RetrievalAgent(NoRiskKB(), WordEmbeddings(), min_relevance=0.0)
-    reply = agent.ask("Hút thuốc lá có làm tăng nguy cơ tiểu đường không?", n_results=200)
+    reply = agent.ask("Hút thuốc lá có làm tăng nguy cơ tiểu đường không?", n_results=1000)
 
     _, support = linked_evidence(knowledge_graph, "smoking")
     boosted = {c["evidence_id"] for c in reply["citations"] if c["graph_boost"]}
@@ -281,3 +350,49 @@ def test_question_factors_come_from_kb_names_and_aliases(retriever, knowledge_gr
     assert found("Tôi bị tăng huyết áp") == ["high_bp"]  # the factor's own name also counts
     assert found("Tiểu đường típ 1 với típ 2 khác nhau chỗ nào?") == []
     assert found("Người bị gầy") == []  # whole words only: "gầy" is not an alias of anything
+
+
+def test_question_without_accents_is_answered_like_the_accented_one(retriever):
+    accented = retriever.ask("đường huyết lúc đói bao nhiêu là bình thường")
+    plain = retriever.ask("duong huyet luc doi bao nhieu la binh thuong")
+
+    assert plain["trace"]["question"] == accented["trace"]["question"]
+    assert plain["citations"] == accented["citations"]
+    assert "“đường huyết lúc đói bao nhiêu là bình thường”" in plain["answer"]
+    assert "được hiểu là" not in accented["answer"]
+
+
+def test_a_specific_line_inside_a_long_passage_counts(retriever):
+    question = retriever.embedding_model.embed_text("trái cây ngọt như na, mít, xoài, dứa")
+    whole, best_pair = retriever._scores(question), retriever._scores(question, pairs=True)
+    mango = next(i for i, item in retriever.evidence.items() if "xoài" in item["text"])
+
+    assert all(best_pair[i] >= whole[i] for i in whole)
+    assert best_pair[mango] > whole[mango]
+
+
+def test_passage_with_the_rare_word_moves_ahead(retriever):
+    rare = retriever._rare_word_passages("Tôi ăn xoài được không?")
+
+    assert rare and all("xoài" in retriever.evidence[i]["text"].lower() for i in rare)
+    assert retriever._rare_word_passages("Tôi bị tiểu đường thì phải làm sao?") == set()
+
+
+def test_topic_missing_from_the_documents_is_told_from_filler_words(retriever, monkeypatch):
+    def without_the_word(vector):
+        monkeypatch.setattr(retriever.embedding_model, "embed_text", lambda text: vector)
+
+    without_the_word([0.8, 0.6])  # the meaning moves: the unknown word was the topic
+    assert retriever._not_in_documents("Tiểu đường có xăm mình được không?", [1.0, 0.0])
+    assert not retriever._not_in_documents("Tiểu đường có ăn chuối được không?", [1.0, 0.0])
+    without_the_word([1.0, 0.0])
+    assert not retriever._not_in_documents("Tiểu đường có nguy hiểm không nhỉ?", [1.0, 0.0])
+
+
+def test_answer_admits_that_the_documents_do_not_cover_the_question(retriever, monkeypatch):
+    from agents.retriever import NOT_IN_DOCUMENTS
+
+    monkeypatch.setattr(retriever, "_not_in_documents", lambda question, vector: True)
+    reply = retriever.ask("Người tiểu đường uống cà phê được không?")
+
+    assert reply["answer"].startswith(NOT_IN_DOCUMENTS) and reply["status"] == "limited"

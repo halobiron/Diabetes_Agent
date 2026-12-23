@@ -1,6 +1,6 @@
 import { SYMPTOM_QUESTIONS } from "./symptoms";
 
-export const FEATURE_LABELS: Record<string, string> = {
+const FEATURE_LABELS: Record<string, string> = {
   ...Object.fromEntries(SYMPTOM_QUESTIONS),
   HighBP: "Tăng huyết áp",
   HighChol: "Cholesterol cao",
@@ -19,16 +19,15 @@ export const FEATURE_LABELS: Record<string, string> = {
   MentHlth: "Số ngày tinh thần kém",
   PhysHlth: "Số ngày thể chất kém",
   DiffWalk: "Khó khăn khi đi lại",
+  FamilyHistory: "Gia đình có người mắc tiểu đường",
   Sex: "Giới tính",
   Age: "Nhóm tuổi",
   Education: "Trình độ học vấn",
   Income: "Mức thu nhập",
   age: "Tuổi",
-  bmi: "BMI",
-  bp: "Huyết áp",
 };
 
-export const BINARY_FEATURES = new Set([
+const BINARY_FEATURES = new Set([
   ...SYMPTOM_QUESTIONS.map(([key]) => key),
   "HighBP",
   "HighChol",
@@ -43,6 +42,7 @@ export const BINARY_FEATURES = new Set([
   "AnyHealthcare",
   "NoDocbcCost",
   "DiffWalk",
+  "FamilyHistory",
 ]);
 
 export const ESCALATION_LABELS: Record<string, string> = {
@@ -58,7 +58,7 @@ export const RISK_COLORS: Record<string, string> = {
 };
 
 export const RISK_LABELS: Record<string, string> = {
-  Low: "Thấp", Medium: "Trung bình", High: "Cao", Unknown: "Chưa rõ",
+  Low: "Thấp", Medium: "Trung bình", High: "Cao",
 };
 
 export const EVIDENCE_LABELS: Record<string, string> = {
@@ -66,7 +66,7 @@ export const EVIDENCE_LABELS: Record<string, string> = {
 };
 
 export const METHOD_LABELS: Record<string, string> = {
-  shap: "SHAP", sensitivity: "Phân tích độ nhạy", none: "Chưa có",
+  sensitivity: "Phân tích độ nhạy", none: "Chưa có",
 };
 
 export const ESCALATION_COLORS: Record<string, string> = {
@@ -108,6 +108,7 @@ export function formatFeatureValue(feature: string, value: number) {
 
 export function formatModelName(modelName?: string) {
   if (!modelName) return "Chưa rõ";
+  if (modelName.startsWith("blend_mlp")) return "MLP + LightGBM";
   return modelName
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))

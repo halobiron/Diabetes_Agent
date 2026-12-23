@@ -1,0 +1,24 @@
+{
+  "base_model_version": "screening-20261126154435",
+  "fitted_at": "2026-12-23T08:41:52.927057+00:00",
+  "source": "NHANES 2011–2016",
+  "formulas": {
+    "family_known": {
+      "intercept": -0.37806945630192246,
+      "logit": 0.9761084986453435,
+      "family_history": 1.086928663062356
+    },
+    "family_unknown": {
+      "intercept": 0.23416733305412044,
+      "logit": 1.0011514831639983
+    }
+  },
+  "risk_bands": {
+    "low_max": 0.12312997271693352,
+    "high_min": 0.3742081273388184
+  },
+  "final_test": {
+    "source": "NHANES 2017–2020",
+    "roc_auc": 0.8473
+  }
+}

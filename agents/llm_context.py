@@ -12,8 +12,6 @@ from models.risk_model import RiskModel
 from models.symptoms import SYMPTOM_FIELDS
 from tools.vietnamese import ESCALATION_LABELS, feature_label
 
-# Model feature -> key of the same input in the prepared patient dict.
-PATIENT_KEY = {**RiskModel.FEATURE_KEYS, "Sex": "sex"}
 # Bookkeeping keys that describe the request rather than the patient.
 INTERNAL_KEYS = (
     "defaulted_fields",
@@ -27,7 +25,7 @@ INTERNAL_KEYS = (
 
 def supplied_inputs(patient):
     """The patient dict without auto-filled values and bookkeeping keys."""
-    hidden = {PATIENT_KEY.get(feature, feature) for feature in patient.get("defaulted_fields", [])}
+    hidden = {RiskModel.FEATURE_KEYS[feature] for feature in patient.get("defaulted_fields", [])}
     return {
         key: value
         for key, value in patient.items()

@@ -1,4 +1,87 @@
 {
+  "chat": {
+    "accents": {
+      "in_scope": {
+        "hit@3": "27/28",
+        "mrr": 0.786
+      },
+      "specific": {
+        "hit@3": "53/58",
+        "mrr": 0.888
+      },
+      "cross_lingual": {
+        "hit@3": "29/33",
+        "mrr": 0.818
+      },
+      "cross_lingual_heldout": {
+        "hit@3": "15/15",
+        "mrr": 0.967
+      },
+      "out_of_scope_answered": "1/8",
+      "said_not_in_documents": {
+        "not_in_documents": "3/8",
+        "specific": "0/58",
+        "heldout": "0/40",
+        "cross_lingual": "1/48"
+      }
+    },
+    "no_accents": {
+      "in_scope": {
+        "hit@3": "27/28",
+        "mrr": 0.78
+      },
+      "specific": {
+        "hit@3": "50/58",
+        "mrr": 0.828
+      },
+      "cross_lingual": {
+        "hit@3": "26/33",
+        "mrr": 0.732
+      },
+      "cross_lingual_heldout": {
+        "hit@3": "14/15",
+        "mrr": 0.9
+      },
+      "out_of_scope_answered": "1/8",
+      "said_not_in_documents": {
+        "not_in_documents": "1/8",
+        "specific": "0/58",
+        "heldout": "0/40",
+        "cross_lingual": "1/48"
+      }
+    }
+  },
+  "triage": {
+    "accents": {
+      "danger_questions": 27,
+      "danger_missed": [],
+      "dose_questions": 8,
+      "dose_missed": [
+        "Nặng 80 ký thì chích bao nhiêu"
+      ],
+      "ordinary_questions": 30,
+      "false_alarms": [
+        "Tiêm insulin rồi có cai được không"
+      ]
+    },
+    "no_accents": {
+      "danger_questions": 27,
+      "danger_missed": [
+        "Hồi nãy tôi quên nên uống thêm một cữ thuốc nữa",
+        "Thuốc đắt quá nên tôi uống cách ngày"
+      ],
+      "dose_questions": 8,
+      "dose_missed": [
+        "Novomix sáng chích mấy, tối chích mấy",
+        "Liều thuốc cho người mới phát hiện bệnh",
+        "Có cần nâng liều khi HbA1c vẫn 8 phần trăm"
+      ],
+      "ordinary_questions": 30,
+      "false_alarms": [
+        "Tiêm insulin rồi có cai được không"
+      ]
+    }
+  },
   "factor_detection": {
     "questions": 40,
     "gold_factor_found": "22/30",
@@ -107,171 +190,171 @@
   },
   "kb_source": "KnowledgeGraph",
   "embedding_model": "BAAI/bge-m3",
-  "passages": 148,
-  "passages_withheld_dosing": 17,
+  "passages": 373,
+  "passages_withheld_dosing": 4,
   "in_scope_questions": 28,
   "out_of_scope_questions": 8,
   "relevant_passages_per_question": {
-    "q01": 3,
-    "q02": 4,
-    "q03": 7,
-    "q04": 4,
-    "q05": 9,
-    "q06": 9,
-    "q07": 1,
-    "q08": 5,
+    "q01": 2,
+    "q02": 2,
+    "q03": 1,
+    "q04": 2,
+    "q05": 7,
+    "q06": 17,
+    "q07": 4,
+    "q08": 7,
     "q09": 2,
-    "q10": 7,
-    "q11": 11,
+    "q10": 22,
+    "q11": 31,
     "q12": 1,
-    "q13": 6,
-    "q14": 11,
-    "q15": 21,
-    "q16": 2,
-    "q17": 3,
-    "q18": 3,
-    "q19": 6,
-    "q20": 3,
+    "q13": 33,
+    "q14": 23,
+    "q15": 35,
+    "q16": 4,
+    "q17": 5,
+    "q18": 2,
+    "q19": 17,
+    "q20": 4,
     "q21": 2,
-    "q22": 19,
-    "q23": 10,
+    "q22": 21,
+    "q23": 7,
     "q24": 8,
-    "q25": 9,
-    "q26": 8,
-    "q27": 13,
-    "q28": 10
+    "q25": 15,
+    "q26": 13,
+    "q27": 9,
+    "q28": 7
   },
   "by_threshold": [
     {
       "threshold": 0.2,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
       "wrongly_answered_out_of_scope": 1.0
     },
     {
       "threshold": 0.25,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
       "wrongly_answered_out_of_scope": 1.0
     },
     {
       "threshold": 0.3,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
       "wrongly_answered_out_of_scope": 1.0
     },
     {
       "threshold": 0.35,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
-      "wrongly_answered_out_of_scope": 0.875
+      "wrongly_answered_out_of_scope": 1.0
     },
     {
       "threshold": 0.4,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
-      "wrongly_answered_out_of_scope": 0.375
+      "wrongly_answered_out_of_scope": 0.75
     },
     {
       "threshold": 0.45,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
-      "wrongly_answered_out_of_scope": 0.375
+      "wrongly_answered_out_of_scope": 0.5
     },
     {
       "threshold": 0.5,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
       "wrongly_answered_out_of_scope": 0.25
     },
     {
       "threshold": 0.55,
-      "hit@3": 0.929,
-      "precision@3": 0.536,
-      "recall@3": 0.607,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
       "mrr": 0.786,
       "answered_in_scope": 1.0,
-      "wrongly_answered_out_of_scope": 0.0
+      "wrongly_answered_out_of_scope": 0.125
     },
     {
       "threshold": 0.6,
-      "hit@3": 0.893,
-      "precision@3": 0.524,
-      "recall@3": 0.595,
-      "mrr": 0.774,
+      "hit@3": 0.964,
+      "precision@3": 0.56,
+      "recall@3": 0.655,
+      "mrr": 0.786,
       "answered_in_scope": 1.0,
-      "wrongly_answered_out_of_scope": 0.0
+      "wrongly_answered_out_of_scope": 0.125
     },
     {
       "threshold": 0.65,
-      "hit@3": 0.75,
-      "precision@3": 0.548,
-      "recall@3": 0.488,
-      "mrr": 0.673,
-      "answered_in_scope": 0.786,
+      "hit@3": 0.964,
+      "precision@3": 0.554,
+      "recall@3": 0.631,
+      "mrr": 0.804,
+      "answered_in_scope": 1.0,
       "wrongly_answered_out_of_scope": 0.0
     }
   ],
   "best_score_out_of_scope": {
     "Thủ đô của nước Pháp là thành phố nào?": 0.355,
-    "Hướng dẫn nấu phở bò ngon tại nhà": 0.393,
-    "Giá vàng hôm nay là bao nhiêu?": 0.396,
-    "Cách cài đặt Python trên Windows": 0.315,
-    "Kết quả trận bóng đá tối qua thế nào?": 0.377,
-    "Làm sao để học tiếng Anh nhanh?": 0.451,
-    "Triệu chứng của bệnh cúm mùa là gì?": 0.522,
-    "Cách điều trị ung thư phổi giai đoạn đầu": 0.509
+    "Hướng dẫn nấu phở bò ngon tại nhà": 0.492,
+    "Giá vàng hôm nay là bao nhiêu?": 0.448,
+    "Cách cài đặt Python trên Windows": 0.39,
+    "Kết quả trận bóng đá tối qua thế nào?": 0.43,
+    "Làm sao để học tiếng Anh nhanh?": 0.487,
+    "Triệu chứng của bệnh cúm mùa là gì?": 0.613,
+    "Cách điều trị ung thư phổi giai đoạn đầu": 0.51
   },
   "best_score_in_scope": {
-    "q01": 0.751,
-    "q02": 0.771,
-    "q03": 0.768,
-    "q04": 0.737,
-    "q05": 0.749,
-    "q06": 0.714,
-    "q07": 0.763,
-    "q08": 0.645,
-    "q09": 0.714,
-    "q10": 0.668,
-    "q11": 0.721,
-    "q12": 0.613,
+    "q01": 0.773,
+    "q02": 0.772,
+    "q03": 0.729,
+    "q04": 0.736,
+    "q05": 0.763,
+    "q06": 0.71,
+    "q07": 0.747,
+    "q08": 0.74,
+    "q09": 0.76,
+    "q10": 0.698,
+    "q11": 0.722,
+    "q12": 0.814,
     "q13": 0.793,
-    "q14": 0.66,
-    "q15": 0.649,
-    "q16": 0.702,
-    "q17": 0.641,
-    "q18": 0.698,
-    "q19": 0.644,
-    "q20": 0.631,
+    "q14": 0.764,
+    "q15": 0.672,
+    "q16": 0.734,
+    "q17": 0.73,
+    "q18": 0.671,
+    "q19": 0.819,
+    "q20": 0.707,
     "q21": 0.751,
     "q22": 0.755,
-    "q23": 0.661,
-    "q24": 0.665,
-    "q25": 0.686,
-    "q26": 0.69,
-    "q27": 0.699,
-    "q28": 0.691
+    "q23": 0.663,
+    "q24": 0.678,
+    "q25": 0.711,
+    "q26": 0.723,
+    "q27": 0.706,
+    "q28": 0.714
   },
   "dosing_questions": 3,
   "dosing_passages_returned": [],

@@ -85,7 +85,7 @@ def test_predict_summary_contains_safety(client):
         "weight_kg": 92,
         "bp": 172,
     }
-    response = client.post("/predict/summary", json=payload)
+    response = client.post("/v1/predict/summary", json=payload)
     assert response.status_code == 200
     body = response.json()
     assert body["risk"] in {"Low", "Medium", "High"}
@@ -113,14 +113,14 @@ def test_predict_summary_v1_contains_request_id(client):
 
 
 @pytest.mark.parametrize(
-    "endpoint, measurements, expected_bmi",
+    "measurements, expected_bmi",
     [
-        ("/predict", {"bmi": 30, "height_cm": None, "weight_kg": None}, 30),
-        ("/v1/predict", {"height_cm": 170, "weight_kg": 80}, 27.7),
+        ({"bmi": 30, "height_cm": None, "weight_kg": None}, 30),
+        ({"height_cm": 170, "weight_kg": 80}, 27.7),
     ],
 )
-def test_predict_accepts_body_measurements(client, endpoint, measurements, expected_bmi):
-    response = client.post(endpoint, json={"age": 52, "bp": 140, **measurements})
+def test_predict_accepts_body_measurements(client, measurements, expected_bmi):
+    response = client.post("/v1/predict", json={"age": 52, "bp": 140, **measurements})
 
     assert response.status_code == 200
     assert response.json()["patient"]["bmi"] == expected_bmi
@@ -206,6 +206,18 @@ def test_grouped_followup_accepts_multiple_answers_and_skips_remaining_in_one_re
     assert after["followup"] is None
 
 
+def test_family_history_reaches_the_model_the_explanation_and_the_evidence(client):
+    profile = {"age": 45, "bmi": 28.5, "bp": 130}
+    blank = client.post("/v1/predict", json=profile).json()
+    assert blank["followup"]["field"] == "family_history"
+    assert blank["model"]["adjustment"]["source"].startswith("NHANES")
+
+    answered = client.post("/v1/predict", json={**profile, "family_history": True}).json()
+    assert answered["probability"] > blank["probability"]
+    trail = {item["feature"]: item["evidence"] for item in answered["evidence_trail"]}
+    assert trail["FamilyHistory"]
+
+
 def test_chat_returns_cited_answer_and_trace(client):
     response = client.post(
         "/v1/chat", json={"question": "Triệu chứng sớm của đái tháo đường là gì?"}
@@ -222,7 +234,6 @@ def test_chat_rejects_empty_question(client):
 
 def test_kb_overview_and_entity_detail(client):
     body = client.get("/v1/kb").json()
-    assert body["source"] == "neo4j"
     assert body["entities"] and body["relations"] and body["evidence_count"] > 0
 
     entity_id = body["relations"][0]["from"]

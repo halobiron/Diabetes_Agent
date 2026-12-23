@@ -90,6 +90,7 @@ def measurement_scales(patient):
 
 
 RISK_FACTOR_QUESTIONS = {
+    "FamilyHistory": "Bố, mẹ hoặc anh chị em ruột của bạn có ai từng được chẩn đoán tiểu đường không?",
     "PhysActivity": "Trong 30 ngày qua, bạn có vận động thể chất ngoài công việc (đi bộ, chạy, thể thao) không?",
     "Smoker": "Bạn đã từng hút ít nhất 100 điếu thuốc (khoảng 5 bao) trong đời chưa?",
     "HighChol": "Bác sĩ đã từng cho biết bạn bị cholesterol cao chưa?",

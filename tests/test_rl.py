@@ -19,6 +19,8 @@ from rl.policy import (
     make_random_policy,
     train_q_learning,
 )
+from tests.test_orchestrator import FakeFeatureExplainer, FakeMemory, NoWhatIf, Recorder
+from tools.safety import SafetyGuard
 
 
 def test_valid_actions_mask_unavailable_steps():
@@ -105,30 +107,12 @@ class FakeModel:
     artifact_metadata = {"selected_model": "fake"}
 
     def assess(self, data):
-        return 0.1, {**data, "bp": data["bp"]}
-
-
-class FakeMemory:
-    def recall(self, patient, prob, risk, model_version):
-        return {
-            "patient_id": patient["patient_id"],
-            "status": "first_assessment",
-            "assessment_count": 0,
-        }
-
-    def store(self, *args, **kwargs):
-        return kwargs.get("assessment_id")
-
-
-class FakeAgent:
-    def explain(self, *args, **kwargs):
-        return "x"
-
-    def recommend(self, *args, **kwargs):
-        return "advice"
+        return 0.1, {"bmi": 25.0, **data}
 
 
 class FakeRetriever:
+    kb_source = "FakeKB"
+
     def __init__(self):
         self.calls = []
 
@@ -138,7 +122,7 @@ class FakeRetriever:
 
 
 class FixedPolicy:
-    metadata = {"version": "fixed"}
+    metadata = {"version": "fixed", "feedback": "simulated"}
 
     def __init__(self, *actions):
         self.actions = list(actions)
@@ -147,13 +131,20 @@ class FixedPolicy:
         return {"action": self.actions.pop(0), "q_values": None, "source": "policy"}
 
 
-def make_orchestrator(policy, safety_guard=None):
-    agent = FakeAgent()
+def make_orchestrator(policy):
+    agent = Recorder()
     retriever = FakeRetriever()
     orchestrator = Orchestrator(
-        FakeModel(), agent, agent, FakeMemory(), retrieval_agent=retriever, support_policy=policy
+        FakeModel(),
+        agent,
+        agent,
+        FakeMemory(),
+        feature_explainer=FakeFeatureExplainer(),
+        retrieval_agent=retriever,
+        safety_guard=SafetyGuard(),
+        what_if=NoWhatIf(),
+        support_policy=policy,
     )
-    orchestrator.safety_guard = safety_guard
     return orchestrator, retriever
 
 
@@ -170,14 +161,8 @@ def test_orchestrator_acts_on_retrieve_more_then_stops():
 
 
 def test_rules_override_policy_that_under_triages():
-    from tools.safety import SafetyGuard
-
-    class Guard(SafetyGuard):
-        def assess(self, patient, probability, risk, evidence_status=None):
-            return {**super().assess(patient, probability, risk, evidence_status)}
-
-    orchestrator, _ = make_orchestrator(FixedPolicy("recommend_routine"), Guard())
-    result = orchestrator.run({"bp": 190, "bmi": 25.0})
+    orchestrator, _ = make_orchestrator(FixedPolicy("recommend_routine"))
+    result = orchestrator.run({"bp": 190})
 
     assert result["safety"]["escalation"] == "urgent_clinician_review"
     assert result["policy"]["overridden_by_rules"] is True
@@ -194,10 +179,10 @@ def test_state_tracker_builds_state_and_records_history():
     from rl.state_tracker import StateTracker
 
     tracker = StateTracker("Medium")
-    assert tracker.update({"rules": []}, "limited") == encode_state("Medium", "limited")
+    assert tracker.update("limited") == encode_state("Medium", "limited")
 
     tracker.record("retrieve_more_evidence")
-    after = tracker.update({"rules": [{"code": "BP-160"}]}, "sufficient")
+    after = tracker.update("sufficient")
     assert after == encode_state("Medium", "sufficient", retrieved_more=True)
     assert tracker.snapshot() == {
         "risk": "Medium",

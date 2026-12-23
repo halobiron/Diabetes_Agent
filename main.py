@@ -22,6 +22,7 @@ def build_agent():
     settings = get_settings()
     model = RiskModel()
     model.load_artifact(settings.model_artifact_path)
+    model.load_adjustment(settings.model_artifact_path.with_name("nhanes_adjustment.json"))
 
     explainer = ExplanationAgent()
     recommender = RecommendationAgent()

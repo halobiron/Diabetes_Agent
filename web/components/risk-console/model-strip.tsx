@@ -8,11 +8,21 @@ export function ModelStrip({ result }: { result: PredictionResult }) {
   const model = result.model;
   const selectedModel = model?.selected_model;
   const metrics = selectedModel ? model?.metrics?.[selectedModel]?.test : undefined;
+  const adjustment = model?.adjustment;
+  // Chế độ triệu chứng dùng mô hình riêng, không qua bước hiệu chỉnh.
+  const quality: Array<[string, string]> = adjustment
+    ? [
+        ["Hiệu chỉnh theo xét nghiệm", adjustment.source.replace("–", "–\u2060")], // không ngắt dòng giữa hai năm
+        [`ROC AUC trên ${adjustment.final_test.source}`, adjustment.final_test.roc_auc.toFixed(3)],
+      ]
+    : [
+        ["ROC AUC", typeof metrics?.roc_auc === "number" ? metrics.roc_auc.toFixed(3) : "—"],
+        ["Hiệu chuẩn", model?.calibration ?? "—"],
+      ];
   const rows: Array<[string, string]> = [
     ["Mô hình", formatModelName(selectedModel)],
     ["Số mẫu dữ liệu", typeof model?.rows_total === "number" ? model.rows_total.toLocaleString("vi-VN") : "—"],
-    ["ROC AUC", typeof metrics?.roc_auc === "number" ? metrics.roc_auc.toFixed(3) : "—"],
-    ["Hiệu chuẩn", model?.calibration ?? "—"],
+    ...quality,
   ];
 
   return (
@@ -28,7 +38,7 @@ export function ModelStrip({ result }: { result: PredictionResult }) {
         {rows.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs font-semibold text-muted">{label}</dt>
-            <dd className="mt-0.5 truncate text-base font-bold" title={value}>{value}</dd>
+            <dd className="mt-0.5 break-words text-base font-bold">{value}</dd>
           </div>
         ))}
       </dl>

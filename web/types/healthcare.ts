@@ -1,17 +1,16 @@
 import type { SymptomInput } from "@/lib/symptoms";
 
-export const ASKABLE_FIELDS = [
-  "high_chol",
-  "smoker",
-  "stroke",
-  "heart_disease_or_attack",
-  "phys_activity",
-  "fruits",
-  "veggies",
-  "heavy_alcohol_consump",
-  "diff_walk",
-] as const;
-export type AskableField = (typeof ASKABLE_FIELDS)[number];
+export type AskableField =
+  | "family_history"
+  | "high_chol"
+  | "smoker"
+  | "stroke"
+  | "heart_disease_or_attack"
+  | "phys_activity"
+  | "fruits"
+  | "veggies"
+  | "heavy_alcohol_consump"
+  | "diff_walk";
 
 export type RiskLevel = "Low" | "Medium" | "High";
 
@@ -40,6 +39,8 @@ export type PatientInput = {
   mental_health_days: number | null;
   physical_health_days: number | null;
   diff_walk: boolean | null;
+  /** Bố, mẹ hoặc anh chị em ruột mắc tiểu đường. */
+  family_history: boolean | null;
   sex: "female" | "male" | null;
   education: number | null;
   income: number | null;
@@ -48,67 +49,38 @@ export type PatientInput = {
 
 export type PatientProfile = {
   patient_id: string;
-  assessment_id: string;
   saved_at: string;
   input: PatientInput;
 };
 
 export type PreparedPatient = {
-  patient_id?: string;
-  age: number;
   height_cm: number | null;
   weight_kg: number | null;
   bmi: number;
   bp: number;
-  high_bp?: number;
-  age_bucket?: number;
-  sex?: number;
 };
 
-export type FeatureImpact = {
+type FeatureImpact = {
   feature: string;
   value: number;
   impact: number;
-  direction: string;
   magnitude: number;
-  defaulted?: boolean;
+  defaulted: boolean;
 };
 
 export type FeatureExplanation = {
   method: string;
-  method_note?: string;
   features: FeatureImpact[];
-  inputs_not_in_model?: string[];
 };
 
-export type RuleResult = {
+type RuleResult = {
   code: string;
   name: string;
   category: "measurement" | "low_measurement" | "prediction" | "conflict";
-  priority: number;
   escalation: SafetyResult["escalation"] | null;
   message: string;
   basis: string;
   resolution?: string;
-};
-
-export type SupportPolicyResult = {
-  next_step:
-    | "retrieve_more_evidence"
-    | "recommend_routine"
-    | "recommend_followup"
-    | "escalate_to_clinician";
-  overridden_by_rules: boolean;
-  steps: { action: string; state: number[]; source: string; evidence_status_after?: string }[];
-  state_tracker?: {
-    risk: string;
-    evidence: string;
-    retrieved_more: boolean;
-    actions: string[];
-  };
-  q_values: Record<string, number> | null;
-  version: string | null;
-  feedback: string;
 };
 
 export type SafetyResult = {
@@ -118,8 +90,7 @@ export type SafetyResult = {
   effective_risk: "Low" | "Medium" | "High";
   escalation: "routine_followup" | "prompt_clinician_followup" | "urgent_clinician_review";
   confidence_score: number;
-  confidence_label: "Low" | "Medium" | "High";
-  confidence_note?: string;
+  /** Vắng mặt khi bước kiểm tra luật bị lỗi, cũng như `defaulted_fields`. */
   confidence_reasons?: {
     code: "defaulted_inputs" | "bp_outside_check_range" | "bmi_outside_check_range";
     fields: string[];
@@ -155,11 +126,7 @@ export type EvidenceTrailItem = {
   evidence: (Citation & { relevance: number; supports: string[] })[];
 };
 
-export type TraceStep = {
-  request_id?: string;
-  /** Agent thực hiện bước này (diagnosis, advisor, memory hoặc orchestrator). */
-  agent?: string;
-  version?: string | null;
+type TraceStep = {
   component: string;
   status: "ok" | "degraded";
   ms: number;
@@ -175,14 +142,12 @@ export type AgentMessage = {
   /** Việc Orchestrator thực hiện theo đề xuất này (chỉ có ở `propose`). */
   action: string | null;
   /** Số bước đã ghi trong `trace.steps` lúc thông điệp được gửi; dùng để xen vào đúng chỗ. */
-  after_step?: number | null;
+  after_step: number;
 };
 
 export type AgentTrace = {
-  request_id?: string;
-  versions?: Record<string, string | null>;
   steps: TraceStep[];
-  dialogue?: AgentMessage[];
+  dialogue: AgentMessage[];
   total_ms: number;
   evidence_count: number;
   evidence_status: "none" | "limited" | "sufficient";
@@ -190,7 +155,6 @@ export type AgentTrace = {
     model_risk: RiskLevel;
     effective_risk: RiskLevel;
     rules: { code: string; message: string }[];
-    conflicts: string[];
   } | null;
 };
 
@@ -209,57 +173,37 @@ export type WhatIfResult = {
   combined: WhatIfScenario | null;
 };
 
-export type EvalMetrics = {
-  roc_auc?: number;
-  average_precision?: number;
-  brier_score?: number;
-  f1?: number;
-  selected_threshold?: number;
-  [key: string]: unknown;
-};
-
-export type ModelMetrics = {
-  cv?: { roc_auc_mean?: number; roc_auc_std?: number };
-  tuning?: { best_params?: Record<string, unknown>; cv_roc_auc?: number };
-  validation?: EvalMetrics;
-  test?: EvalMetrics;
-};
-
 export type ModelMetadata = {
   task?: "symptoms";
-  source?: string;
-  scope?: string;
-  risk_bands?: { low_max: number; high_min: number };
+  /** high_min rỗng khi không ngưỡng nào đạt độ chính xác yêu cầu lúc huấn luyện; API khi đó dùng 0,7. */
+  risk_bands: { low_max: number; high_min: number | null };
+  /** Chỉ có ở nhánh lối sống: hiệu chỉnh theo kết quả xét nghiệm của NHANES. */
+  adjustment?: { source: string; final_test: { source: string; roc_auc: number } };
   selected_model?: string;
   rows_total?: number;
   calibration?: string;
-  dataset_slug?: string;
-  selection_method?: string;
-  metrics?: Record<string, ModelMetrics>;
+  metrics?: Record<string, { test?: { roc_auc: number } }>;
 };
 
 export type PredictionResult = {
-  patient_id?: string;
-  assessment_id?: string;
-  memory_saved?: boolean;
-  memory_context?: PatientMemory;
-  request_id?: string;
+  request_id: string;
+  patient_id: string;
+  memory_saved: boolean;
+  memory_context: PatientMemory;
   probability: number;
   risk: RiskLevel;
   patient: PreparedPatient;
   feature_explanation: FeatureExplanation;
   retrieved_context: RetrievedContext[];
   safety: SafetyResult;
-  policy?: SupportPolicyResult | null;
-  evidence_trail?: EvidenceTrailItem[];
-  what_if?: WhatIfResult | null;
-  trace?: AgentTrace;
-  degraded?: { component: string; error: string }[];
+  evidence_trail: EvidenceTrailItem[];
+  what_if: WhatIfResult | null;
+  trace: AgentTrace;
+  degraded: { component: string; error: string }[];
   explanation: string;
   recommendation: string;
-  model?: ModelMetadata;
-  measurement_scales?: MeasurementScale[];
-  followup?: FollowupQuestion | null;
+  model: ModelMetadata;
+  measurement_scales: MeasurementScale[];
 };
 
 export type ChangeGroup = "habit" | "body" | "medical" | "profile";
@@ -267,53 +211,34 @@ export type ChangeDirection = "better" | "worse" | "neutral";
 
 export type AssessmentChange = {
   field: string;
-  label?: string;
+  label: string;
   previous: string | number;
   current: string | number;
   unit: string | null;
-  delta?: number | null;
-  group?: ChangeGroup;
-  direction?: ChangeDirection;
+  group: ChangeGroup;
+  direction: ChangeDirection;
 };
 
-export type AssessmentRecord = {
+type AssessmentRecord = {
   id: string;
-  summary: string;
   /** Changes since the assessment right before this one; null for the very first one. */
-  changes?: AssessmentChange[] | null;
+  changes: AssessmentChange[] | null;
   metadata: {
-    patient_id?: string;
-    assessment_id?: string;
     timestamp: string;
-    model_version?: string;
-    outcome_confirmed: boolean;
-    age: number;
-    bmi: number;
-    bp: number;
-    weight_kg?: number;
-    height_cm?: number;
     probability: number;
     risk: RiskLevel;
   };
 };
 
 export type PatientMemory = {
-  patient_id: string;
   status: "available" | "first_assessment" | "unavailable";
   assessment_count: number;
   previous: AssessmentRecord | null;
   recent_assessments: AssessmentRecord[];
   changes: AssessmentChange[];
   prediction_comparison: {
-    comparable: boolean;
+    /** null khi hai lần không cùng phiên bản mô hình. */
     probability_delta: number | null;
-    previous_model_version: string | null;
-    current_model_version: string | null;
-    previous_probability: number | null;
-    current_probability: number;
-    previous_risk: RiskLevel | null;
-    current_risk: RiskLevel;
-    note: string;
   } | null;
 };
 
@@ -333,20 +258,8 @@ export type MeasurementScale = {
   display_max: number;
   bands: MeasurementBand[];
   status: string;
-  tone: MeasurementBand["tone"];
   note: string;
   sources: { title: string; url: string }[];
-};
-
-export type FollowupQuestion = {
-  id: string;
-  kind: "risk_factor";
-  source: "model_sensitivity";
-  /** Request field a risk_factor question fills in. */
-  field: AskableField;
-  question: string;
-  reason: string;
-  model_note: string;
 };
 
 export type ChatCitation = Citation & {
@@ -358,13 +271,13 @@ export type ChatCitation = Citation & {
 };
 
 export type ChatTrace = {
-  question: string;
   embedding_model: string;
   kb_source: string;
   passages_in_index: number;
   min_relevance: number;
   graph_factors: string[];
   graph_boost: number;
+  vietnamese_boost: number;
   best_score?: number;
   passages_above_floor?: number;
   graph_linked?: number;
@@ -394,9 +307,6 @@ export type KbRelation = {
 };
 
 export type KbGraph = {
-  source: "neo4j";
-  neo4j_configured: boolean;
-  version: string | null;
   entities: KbEntity[];
   relations: KbRelation[];
   evidence_count: number;
@@ -410,8 +320,6 @@ export type KbEvidenceRow = {
   other_name: string;
   evidence_id: string;
   evidence: string;
-  section: string | null;
-  source_id: string;
   source_title: string;
   publisher: string | null;
   year: number | null;

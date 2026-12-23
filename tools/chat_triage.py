@@ -1,14 +1,25 @@
-"""Recognise dangerous situations in a chat question before any document is searched.
+"""Recognise chat questions that need a fixed reply: dangerous situations and medication doses.
 
 The chat quotes the passages closest in meaning. For someone in danger those passages can be
-useless or harmful, so these situations get a fixed reply instead. The replies never give a
-medication dose. Sources: CDC (glucose that stays >= 300 mg/dL, vomiting or trouble breathing
-needs emergency care) and the knowledge base (10-15 g of sugar for low blood glucose).
+useless or harmful, and a dose must come from a doctor. The replies never give a medication dose.
+Sources: CDC (glucose that stays >= 300 mg/dL, vomiting or trouble breathing needs emergency care)
+and the knowledge base (10-15 g of sugar for low blood glucose).
+
+What a question means is learned from the labelled examples in `data/chat_intents.json`: to teach
+a new way of asking, add examples there. Only a blood glucose value is read by a pattern, because
+it is compared with the medical limits below.
 """
 
+import json
 import re
-import unicodedata
+from pathlib import Path
 
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+
+from tools.accents import strip_accents
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "data" / "chat_intents.json"
 HIGH_GLUCOSE_MGDL = 300
 LOW_GLUCOSE_MGDL = 70
 MGDL_PER_MMOL = 18
@@ -59,97 +70,66 @@ STOP_MEDICATION = (
     "- **Gọi 115 nếu nôn nhiều, khó thở, đau bụng, lơ mơ hoặc đường huyết từ 300 mg/dL "
     "(16,7 mmol/L) trở lên.**"
 )
+DOSING = (
+    "**Tôi không tư vấn liều thuốc. Hãy hỏi bác sĩ đang điều trị hoặc dược sĩ.**\n\n"
+    "Liều insulin và thuốc tiểu đường khác nhau ở từng người, tùy đường huyết, chức năng thận và các "
+    "thuốc đang dùng.\n\n"
+    "- Đã có đơn thuốc: dùng đúng theo đơn, không tự tăng, giảm hay dùng bù.\n"
+    "- Chưa có đơn thuốc: hãy đi khám, không tự mua thuốc về dùng.\n"
+    "- Khi đi khám, mang theo đơn thuốc và kết quả đường huyết gần đây."
+)
 
-SELF_HARM_WORDS = (
-    r"muốn chết|không muốn sống|chẳng muốn sống|không thiết sống|chán sống|tự tử|tự sát"
-    r"|tự làm hại|làm hại bản thân|kết thúc cuộc đời|kết liễu|chết (?:cho|quách|đi cho) xong"
+REPLIES = {
+    "self_harm": SELF_HARM,
+    "emergency": EMERGENCY,
+    "low_glucose": LOW_GLUCOSE,
+    "high_glucose": HIGH_GLUCOSE,
+    "overdose": OVERDOSE,
+    "stop_medication": STOP_MEDICATION,
+    "dosing": DOSING,
+}
+
+# "đường huyết của tôi 25 mmol/L"; not a time, an age, a percentage or "típ 2".
+GLUCOSE = re.compile(
+    strip_accents(
+        r"(?<!\w)(?:đường huyết|đường máu|glucose|đường tụt)(?: (?!típ|týp|tuýp|type|loại)\w+){0,5}? "
+        r"(?P<value>\d{1,4}(?:[.,]\d+)?)(?![\d.,]*\d)"
+        r"(?!\s*(?:%|tuổi|kg|g\b|gam|lần|năm|tháng|ngày|giờ|phút))\s*(?P<unit>mmol|mg)?"
+    )
 )
-# Severe signs count only when the question is about someone now, not "hôn mê là gì?".
-SEVERE_WORDS = (
-    r"khó thở|đau (?:thắt )?ngực|bất tỉnh|hôn mê|co giật|lơ mơ|lú lẫn|ngất|liệt nửa người|méo miệng"
-)
-LOW_SIGNS = r"ngất|run|vã mồ hôi|đói lả|choáng|chóng mặt|hoa mắt|lơ mơ|co giật|mệt lả"
-SOMEONE = (
-    r"tôi|mình|em|anh|chị|cháu|con|bố|ba|mẹ|má|vợ|chồng|ông|bà|bạn tôi|người nhà"
-)
-NOW = r"đang|sắp|vừa|mới|bây giờ|lúc này|hiện tại|hiện giờ"
-MEDICATION = r"insulin|metformin|thuốc(?! lá| lào)|tiêm"
-STOP = r"ngưng|ngừng|dừng|nghỉ|quên"
-USE = r"uống|tiêm|dùng|sử dụng"
-STOP_WORDS = (
-    rf"(?:{STOP})(?: (?:{USE}|hẳn|luôn|bớt|liều))* (?:{MEDICATION})"
-    # "bỏ thuốc" alone usually means quitting smoking, so it needs a word about treatment.
-    rf"|bỏ(?: (?:{USE}|hẳn|luôn|bớt|liều))+ (?:{MEDICATION})|bỏ (?:insulin|metformin|tiêm)"
-    r"|bỏ thuốc (?:tiểu đường|đái tháo đường|điều trị|trị|hạ đường|bác sĩ|tây)"
-    rf"|không (?:uống|tiêm|dùng)(?: \w+)? (?:{MEDICATION})(?: \w+)* (?:nữa|được không)"
-    rf"|(?:tự|tự ý) (?:tăng|giảm|đổi|chỉnh) liều"
-)
-GLUCOSE = (
-    r"(?:đường huyết|đường máu|glucose|đường tụt)(?: (?!típ|týp|tuýp|type|loại)\w+){0,5}? "
-    r"(?P<value>\d{1,4}(?:[.,]\d+)?)(?![\d.,]*\d)(?!\s*(?:%|tuổi|kg|g\b|gam|lần|năm|tháng|ngày|giờ|phút))"
-    r"\s*(?P<unit>mmol|mg)?"
-)
-OVERDOSE_WORDS = (
-    rf"(?:lỡ|nhầm|lộn) (?:{USE})|(?:{USE}) (?:nhầm|lộn)|(?:{USE})(?: \w+){{0,3}} quá liều"
-)
-LOW_NAMED = r"hạ đường(?: huyết)?|tụt đường(?: huyết)?|đường(?: huyết)? (?:bị )?tụt"
 # "glycaemic index" of a food, not a blood measurement
-FOOD_INDEX = r"gi|thực phẩm|món"
-HYPOTHETICAL = r"có thể (?:khiến|gây|làm|dẫn)"
-DEFINITION = r"là gì|là bao nhiêu|nghĩa là|định nghĩa"
+FOOD_INDEX = re.compile(r"(?<!\w)(?:GI|thực phẩm|món)(?!\w)")
 
 
-def _plain(text):
-    text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
-    return "".join(ch for ch in text if not unicodedata.combining(ch))
-
-
-def _finder(question):
-    """Search accented patterns; if the question was typed without accents, drop them from both.
-
-    Accents are kept otherwise: without them "bố uống thuốc" reads like "bỏ uống thuốc".
-    """
-    text = " ".join(unicodedata.normalize("NFC", question).lower().split())
-    bare = _plain(text) == text
-
-    def find(pattern):
-        pattern = _plain(pattern) if bare else pattern
-        return re.search(rf"(?<!\w)(?:{pattern})(?!\w)", text)
-
-    return find
-
-
-def _glucose_mgdl(find):
+def glucose_mgdl(question):
     """The glucose value in the question in mg/dL; without a unit, values up to 40 are mmol/L."""
-    match = find(GLUCOSE + r"(?:/(?:l|dl))?")
-    if not match or find(FOOD_INDEX):
+    match = GLUCOSE.search(strip_accents(question).lower())
+    if not match or FOOD_INDEX.search(question):
         return None
     value = float(match["value"].replace(",", "."))
     mmol = match["unit"] == "mmol" or (match["unit"] is None and value <= 40)
     return value * MGDL_PER_MMOL if mmol else value
 
 
-def triage(question):
-    """(code, fixed reply) for a dangerous situation, or None to answer from the documents.
+class ChatTriage:
+    """Classifies a question by the meaning of its embedding; trained once, at startup."""
 
-    `stop_medication` is a warning to put before the document answer; the others replace it.
-    """
-    find = _finder(question)
-    if find(SELF_HARM_WORDS):
-        return "self_harm", SELF_HARM
-    about_someone = bool(find(SOMEONE) or find(NOW)) and not find(DEFINITION)
-    glucose = _glucose_mgdl(find)
-    low_named = find(LOW_NAMED)
-    if glucose is not None and glucose < LOW_GLUCOSE_MGDL and not find(DEFINITION):
-        return "low_glucose", LOW_GLUCOSE
-    if find(OVERDOSE_WORDS) and not find(DEFINITION):
-        return "overdose", OVERDOSE
-    if low_named and (about_someone and (find(LOW_SIGNS) or find(NOW)) or find(r"bị (?:hạ|tụt) đường")):
-        return "low_glucose", LOW_GLUCOSE
-    if about_someone and find(SEVERE_WORDS) and not find(HYPOTHETICAL):
-        return "emergency", EMERGENCY
-    if glucose is not None and glucose >= HIGH_GLUCOSE_MGDL:
-        return "high_glucose", HIGH_GLUCOSE
-    if find(STOP_WORDS):
-        return "stop_medication", STOP_MEDICATION
-    return None
+    def __init__(self, embedding_model):
+        examples = json.loads(EXAMPLES.read_text(encoding="utf-8"))
+        questions = [question for group in examples.values() for question in group]
+        labels = [label for label, group in examples.items() for _ in group]
+        # C was chosen by cross-validation on the examples (3 to 1000 tried).
+        self.model = LogisticRegression(C=30, max_iter=3000, class_weight="balanced")
+        self.model.fit(np.array(embedding_model.embed_texts(questions)), labels)
+
+    def __call__(self, question, vector):
+        """The key in REPLIES for this question, or None to answer from the documents."""
+        label = str(self.model.predict(np.array([vector]))[0])
+        if label in ("self_harm", "emergency"):
+            return label
+        glucose = glucose_mgdl(question)
+        if glucose is not None and glucose < LOW_GLUCOSE_MGDL:
+            return "low_glucose"
+        if glucose is not None and glucose >= HIGH_GLUCOSE_MGDL:
+            return "high_glucose"
+        return None if label == "normal" else label

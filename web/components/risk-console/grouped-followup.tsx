@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import type { PatientInput, PredictionResult } from "@/types/healthcare";
 
 import { Avatar } from "./agents";
+import { FamilyHistoryQuestion } from "./family-history";
 import { missingFollowupFields } from "./followup-fields";
 import { InputScoreDetails } from "./input-review";
 import { ChipGroup, HABITS, HISTORY } from "./grouped-choices";
@@ -20,7 +21,8 @@ export function GroupedFollowup({ result, input, skipped, pending, error, onAnsw
   const active = fields.filter(({ field }) => !skipped.includes(field));
   const [answers, setAnswers] = useState<PatientInput>(input);
   const hasAnswer = active.some(({ field }) => typeof answers[field] === "boolean");
-  const groups = [...new Set(active.map(({ group }) => group))];
+  const asksFamily = active.some(({ field }) => field === "family_history");
+  const groups = [...new Set(active.filter(({ field }) => field !== "family_history").map(({ group }) => group))];
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -50,6 +52,11 @@ export function GroupedFollowup({ result, input, skipped, pending, error, onAnsw
         <form onSubmit={submit} className="mt-4">
           <fieldset disabled={pending} className="min-w-0 space-y-5 disabled:opacity-60">
             <legend className="sr-only">Thông tin tiền sử và thói quen còn thiếu</legend>
+            {asksFamily ? (
+              <div className="border-t border-borderSoft pt-4">
+                <FamilyHistoryQuestion value={answers.family_history} onChange={(value) => setAnswers((current) => ({ ...current, family_history: value }))} />
+              </div>
+            ) : null}
             {groups.map((group) => {
               const items = (group === "Tiền sử bệnh" ? HISTORY : HABITS)
                 .filter(({ key }) => active.some(({ field }) => field === key));

@@ -36,17 +36,15 @@ export function Stepper({ label, unit, value, min, max, step, start, onChange }:
 }
 
 /** Nút lựa chọn to, dễ bấm; dùng cho câu hỏi một chạm. */
-export function Choice({ active, onClick, children, tone }: { active: boolean; onClick: () => void; children: ReactNode; tone?: "good" | "bad" | "neutral" }) {
-  const activeStyle =
-    tone === "good" ? "border-success bg-success/10 text-success" : tone === "bad" ? "border-danger bg-danger/10 text-danger" : "border-info bg-infoSoft text-info";
+export function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
       className={clsx(
-        "choice min-h-16 rounded-2xl border-2 px-4 text-lg font-bold",
-        active ? activeStyle : "border-borderSoft bg-panel text-ink hover:border-info/50",
+        "choice min-h-16 rounded-2xl border-2 px-2 text-lg font-bold",
+        active ? "border-info bg-infoSoft text-info" : "border-borderSoft bg-panel text-ink hover:border-info/50",
       )}
     >
       {children}

@@ -2,14 +2,6 @@
 
 from datetime import datetime, timedelta, timezone
 
-LABELS = {
-    "age": "Tuổi",
-    "bmi": "BMI",
-    "bp": "Huyết áp tâm thu",
-    "height_cm": "Chiều cao",
-    "weight_kg": "Cân nặng",
-}
-
 
 def describe_memory(context):
     if not context:
@@ -28,14 +20,15 @@ def describe_memory(context):
     for change in context["changes"]:
         if change["field"] == "age":
             continue
-        label = change.get("label") or LABELS.get(change["field"], change["field"])
-        delta = change.get("delta")
-        unit = f" {change['unit']}" if change.get("unit") else ""
+        label, delta = change["label"], change["delta"]
+        unit = f" {change['unit']}" if change["unit"] else ""
         if delta is None:  # An answer such as a habit: no arithmetic difference to report.
             parts.append(f"{label} từ {change['previous']} thành {change['current']}.")
             continue
         difference = f"{'tăng' if delta > 0 else 'giảm'} {abs(delta):g}{unit}"
-        parts.append(f"{label} từ {change['previous']:g} thành {change['current']:g}{unit} ({difference}).")
+        parts.append(
+            f"{label} từ {change['previous']:g} thành {change['current']:g}{unit} ({difference})."
+        )
     comparison = context.get("prediction_comparison")
     if comparison:
         delta = comparison["probability_delta"]

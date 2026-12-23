@@ -1,5 +1,5 @@
 pandas
-pyarrow
+pyarrow  # no direct import; unpickling artifacts/risk_model.joblib needs it
 scikit-learn==1.6.1
 joblib
 lightgbm
@@ -9,11 +9,9 @@ httpx
 uvicorn
 python-dotenv
 openai
-langchain
 chromadb
 sentence-transformers
 neo4j
-shap
 pytest
 pytest-cov
 ruff
@@ -21,6 +19,7 @@ pre-commit
 
 beautifulsoup4
 lxml
-pypdf
+pymupdf
 requests
 lingua-language-detector
+sentencepiece

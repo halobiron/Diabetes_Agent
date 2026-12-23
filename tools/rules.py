@@ -23,7 +23,6 @@ RISK_LEVELS = ["Low", "Medium", "High"]
 @dataclass
 class RuleContext:
     patient: dict
-    probability: float
     risk: str
     evidence_status: Optional[str] = None
     confidence_label: Optional[str] = None
@@ -185,7 +184,7 @@ def measurement_outcome(patient, risk):
     escalation is never below a clinician visit.
     """
     rules = [r for r in BASE_RULES if r.category in ("measurement", "low_measurement")]
-    outcome = RuleEngine(rules, []).evaluate(RuleContext(patient=patient, probability=0.0, risk=risk))
+    outcome = RuleEngine(rules, []).evaluate(RuleContext(patient=patient, risk=risk))
     outcome["escalation"] = _max_level(
         [outcome["escalation"], "prompt_clinician_followup"], ESCALATION_LEVELS
     )

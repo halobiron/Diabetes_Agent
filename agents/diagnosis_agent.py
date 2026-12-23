@@ -13,7 +13,7 @@ class DiagnosisAgent:
 
     NO_EXPLANATION = {"method": "none", "features": []}
 
-    def __init__(self, model, feature_explainer=None):
+    def __init__(self, model, feature_explainer):
         self.model = model
         self.feature_explainer = feature_explainer
 
@@ -22,7 +22,10 @@ class DiagnosisAgent:
         prob, patient = self.model.assess(patient_data)
         risk = classify_risk(prob, self.model.risk_bands)
         log.record(
-            "risk_model", started, "ok", f"xác suất {prob:.1%}, nguy cơ {RISK_LABELS.get(risk, risk)}"
+            "risk_model",
+            started,
+            "ok",
+            f"xác suất {prob:.1%}, nguy cơ {RISK_LABELS.get(risk, risk)}",
         )
         threshold = self.model.decision_threshold
         prediction = {
@@ -36,11 +39,7 @@ class DiagnosisAgent:
         }
         feature_explanation = log.guard(
             "feature_explainer",
-            lambda: (
-                self.feature_explainer.explain(patient)
-                if self.feature_explainer is not None
-                else self.NO_EXPLANATION
-            ),
+            lambda: self.feature_explainer.explain(patient),
             self.NO_EXPLANATION,
             detail=lambda value: (
                 f"{METHOD_LABELS.get(value['method'], value['method'])}, "

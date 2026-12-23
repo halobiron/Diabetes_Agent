@@ -76,14 +76,11 @@ def test_load_upserts_everything_then_prunes(kb):
     assert any("MERGE (s:Source" in q for q in queries)
     assert any("SET n:RiskFactor" in q for q in queries)
     assert any("MERGE (a)-[r:INCREASES_RISK_OF]->(b)" in q for q in queries)
+    # Everything absent from the KB goes, even when it was loaded earlier on the same day.
     assert "DETACH DELETE" in queries[-1]
-    assert driver.calls[-1][1] == {"v": kb["version"]}
-
-
-def test_load_without_prune_keeps_old_items(kb):
-    driver = FakeDriver()
-    KnowledgeGraph(driver).load(kb, prune=False)
-    assert not any("DELETE" in q for q, _ in driver.calls)
+    kept = {item["id"] for k in ("sources", "entities", "evidence") for item in kb[k]}
+    assert set(driver.calls[-1][1]["keep"]) == kept
+    assert len(driver.calls[-2][1]["keep"]) == len(kb["relations"])
 
 
 def test_relations_query_passes_entity_and_returns_rows():
@@ -146,7 +143,7 @@ def test_evidence_id_depends_only_on_source_and_normalised_text():
     assert a == evidence_id("who-diabetes", "Đái tháo đường típ 2 là bệnh mạn tính.")
     assert a.startswith("ev-who-diabetes-") and len(a) == len("ev-who-diabetes-") + 8
     assert a != evidence_id("who-diabetes", "Đái tháo đường típ 1 là bệnh mạn tính.")
-    assert a != evidence_id("moh-qt-2017", "Đái tháo đường típ 2 là bệnh mạn tính.")
+    assert a != evidence_id("moh-dtd-2020", "Đái tháo đường típ 2 là bệnh mạn tính.")
 
 
 def test_kb_evidence_ids_match_their_content(kb):

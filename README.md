@@ -20,47 +20,34 @@ Local healthcare AI prototype: **model training**, **multi-agent orchestration**
 |-------|----------------|
 | **Data & ML** | CDC BRFSS diabetes dataset (253k rows), local training, CV + tuning + calibration |
 | **Inference** | FastAPI service with persisted `joblib` artifact and BRFSS feature mapping |
-| **AI agents** | Risk scoring, SHAP/sensitivity explainability, RAG retrieval, memory, safety guardrails; optional LLM text |
+| **AI agents** | Risk scoring, sensitivity explainability, RAG retrieval, memory, safety guardrails; optional LLM text |
 | **UI** | Next.js clinical risk console (risk assessment + RAG Q&A) |
 | **Runtime** | Local Python and Node.js; Docker Compose for local services |
 
 ## Product demo
 
-Portfolio screenshots and short browser recordings are saved in [`docs/media`](docs/media/).
+| Intake | Result |
+|--------|--------|
+| ![Step-by-step intake form](report/images/ui_1.png) | ![Risk level, next step and grouped follow-up questions](report/images/ui_2a.png) |
 
-| Assessment | Evidence |
-|------------|----------|
-| ![Assessment dashboard with risk gauge and feature impact chart](docs/media/screenshots/assessment.png) | ![Evidence tab with retrieved clinical context and similar cases](docs/media/screenshots/evidence.png) |
-
-| History | Missing glucose safety flow |
-|---------|-----------------------------|
-| ![History tab with risk distribution and memory records](docs/media/screenshots/history.png) | ![Missing glucose state with reduced confidence warning](docs/media/screenshots/missing-glucose.png) |
-
-Scenario screenshots with varied patient values, health profile inputs, and lifestyle/access inputs:
-
-| Preventive profile | Cardiometabolic profile | Access/lab uncertainty profile |
-|--------------------|-------------------------|--------------------------------|
-| ![Preventive profile with expanded health and lifestyle sections](docs/media/screenshots/scenario-preventive-profile.png) | ![Cardiometabolic risk profile with expanded health and lifestyle sections](docs/media/screenshots/scenario-cardiometabolic-profile.png) | ![Access barrier and missing glucose profile with expanded health and lifestyle sections](docs/media/screenshots/scenario-access-lifestyle-profile.png) |
-
-Short clips:
-
-- [Patient assessment flow](docs/media/videos/01-assessment-flow.webm)
-- [Retrieved evidence and similar cases](docs/media/videos/02-evidence-flow.webm)
-- [Risk history and memory records](docs/media/videos/03-history-flow.webm)
-- [Missing glucose safety behavior](docs/media/videos/04-missing-glucose-flow.webm)
+| Q&A with citations | Knowledge graph |
+|--------------------|-----------------|
+| ![Chat answer with numbered sources](report/images/ui_chat.png) | ![Neo4j graph with the evidence used for this profile](report/images/ui_kb.png) |
 
 ## Current model metrics
 
-The checked-in artifact is a calibrated MLP, selected on validation after cross-validation
-and tuning. The holdout test is used for final evaluation (train/validation/test: 60/20/20).
+The lifestyle model blends a calibrated MLP (75%) with LightGBM (25%), both trained on BRFSS.
+A small logistic step fitted on NHANES 2011–2016 then corrects the estimate using measured
+HbA1c and family history.
 
-| Metric | Value |
-|--------|-------|
-| **Selected model** | MLP (PyTorch training, NumPy inference, calibrated) |
-| **Holdout ROC AUC** | 0.82581 |
-| **CV ROC AUC** | 0.83049 ± 0.00239 |
-| **F1 (validation-selected threshold)** | 0.46543 |
-| **Dataset** | `alexteboul/diabetes-health-indicators-dataset` |
+| Test set | ROC AUC | Recall | Precision |
+|----------|---------|--------|-----------|
+| BRFSS holdout, before the correction | 0.827 | 80.0% | 30.4% |
+| NHANES 2017–March 2020, before the correction | 0.826 | 74% | 35% |
+| NHANES 2017–March 2020, after the correction | **0.847** | 83% | 32% |
+
+Full numbers and limits: [`docs/anh_xa_dac_trung_va_nguong_rui_ro.md`](docs/anh_xa_dac_trung_va_nguong_rui_ro.md),
+[`artifacts/nhanes_metrics.json`](artifacts/nhanes_metrics.json).
 
 Metrics live in [`artifacts/metrics.json`](artifacts/metrics.json). Local training writes
 `artifacts/risk_model.joblib`, `metrics.json`, and `model_card.md`.
@@ -75,12 +62,12 @@ FastAPI  ──►  BRFSS risk model (local artifact)
         │
         ▼
 Orchestrator
-   ├── MLP feature explainability (sensitivity; SHAP for linear models)
+   ├── MLP feature explainability (sensitivity)
    ├── Safety guardrails + escalation
    ├── KB/RAG (required Neo4j + bge-m3 embeddings, in-memory vector index)
    ├── ChromaDB memory (patient-scoped assessment history and measurement changes)
-   ├── Explanation (OpenAI optional → rule-based fallback)
-   ├── Recommendation (OpenAI optional → rule-based fallback)
+   ├── Explanation (Gemini optional → rule-based fallback)
+   ├── Recommendation (Gemini optional → rule-based fallback)
    └── Q-learning support policy (simulated training; safety rules take precedence)
         │
         ▼
@@ -91,18 +78,18 @@ The **local demo runs without paid API keys**. Risk scoring, feature drivers, RA
 
 Details: [`docs/architecture.md`](docs/architecture.md)
 
-The Assessment tab also offers source-backed measurement scales and an actionable
-follow-up question for missing glucose or measurement context. Answering reruns the
-assessment; declining a measurement prevents repeated questions for that profile.
+The result page also shows source-backed BMI and blood-pressure scales, and groups the
+questions left unanswered so they can be completed in one go. Answering reruns the
+assessment; skipped questions are not asked again for that profile.
 See [`docs/hoi_bo_sung_va_thang_do.md`](docs/hoi_bo_sung_va_thang_do.md).
 
 ## Tech stack
 
 - **ML:** scikit-learn, LightGBM, pandas, joblib — local training
 - **GPU environment:** PyTorch CUDA, verified on the local RTX 5060 Ti; trains the MLP candidate (optional, inference runs on NumPy without torch)
-- **Agents:** ChromaDB, local medical knowledge base; optional OpenAI for richer text (not required)
+- **Agents:** ChromaDB, local medical knowledge base; optional Gemini for richer text (not required)
 - **Backend:** FastAPI, Uvicorn, Docker
-- **Frontend:** Next.js 15, TypeScript, Tailwind, TanStack Query, Recharts
+- **Frontend:** Next.js 15, TypeScript, Tailwind, TanStack Query
 - **Deploy:** Vercel, Heroku, Docker; optional AWS App Runner + Terraform
 
 ## Local setup (PowerShell)
@@ -141,6 +128,19 @@ these targets are configurable with `--minimum-recall` and `--minimum-precision`
 Application startup requires a trained model at `MODEL_ARTIFACT_PATH` (default:
 `artifacts/risk_model.joblib`). A missing model produces an initialization error;
 the application does not train a replacement from demo data.
+
+The lifestyle estimate is then corrected with `artifacts/nhanes_adjustment.json`, fitted on people
+with a measured HbA1c (NHANES 2011-2016) and tested once on NHANES 2017-March 2020:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/download_nhanes.py
+.\.venv\Scripts\python.exe scripts/calibrate_with_nhanes.py
+.\.venv\Scripts\python.exe scripts/calibrate_with_nhanes.py --final-test
+```
+
+The correction belongs to one model version, and the application does not start without it. After
+retraining, delete `artifacts/nhanes_metrics.json` (while it holds a final test the script refuses to
+run) and run the last two commands again. The 2017-2020 sample is then no longer an unseen test.
 
 ### 3. Configure environment
 
@@ -192,10 +192,10 @@ docker compose up --build
 | Endpoint | Description |
 |----------|-------------|
 | `GET /health`, `GET /v1/health` | Health check |
-| `POST /predict`, `POST /v1/predict` | Full multi-agent analysis |
-| `POST /predict/summary`, `POST /v1/predict/summary` | Condensed triage output |
-| `GET /history`, `GET /v1/history` | Assessment history; filter by `patient_id`, `limit` (1–100) |
-| `GET /patients/{patient_id}`, `GET /v1/patients/{patient_id}` | Latest editable input snapshot for the profile; 404 if absent, 503 if storage is unavailable |
+| `POST /v1/predict` | Full multi-agent analysis |
+| `POST /v1/predict/summary` | Condensed triage output |
+| `GET /v1/history` | Assessment history; filter by `patient_id`, `limit` (1–100) |
+| `GET /v1/patients/{patient_id}` | Latest editable input snapshot for the profile; 404 if absent, 503 if storage is unavailable |
 
 Example:
 

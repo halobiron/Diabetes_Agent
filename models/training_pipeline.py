@@ -32,6 +32,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.utils.class_weight import compute_class_weight
 
 from models.mlp import TorchMLPClassifier
+from models.risk_model import RiskModel
 from models.screening import (
     ProbabilityEnsemble,
     screening_threshold,
@@ -47,29 +48,7 @@ except Exception:
 
 HAS_TORCH = importlib.util.find_spec("torch") is not None
 
-FEATURE_NAMES = [
-    "HighBP",
-    "HighChol",
-    "CholCheck",
-    "BMI",
-    "Smoker",
-    "Stroke",
-    "HeartDiseaseorAttack",
-    "PhysActivity",
-    "Fruits",
-    "Veggies",
-    "HvyAlcoholConsump",
-    "AnyHealthcare",
-    "NoDocbcCost",
-    "GenHlth",
-    "MentHlth",
-    "PhysHlth",
-    "DiffWalk",
-    "Sex",
-    "Age",
-    "Education",
-    "Income",
-]
+FEATURE_NAMES = RiskModel.BRFSS_FEATURE_NAMES
 DATASET_SLUG = "alexteboul/diabetes-health-indicators-dataset"
 PREFERRED_CSV_NAMES = [
     "diabetes_binary_health_indicators_BRFSS2015.csv",
@@ -213,13 +192,12 @@ def cross_val_roc_auc(name, model, X, y, sample_weight):
     scores = []
     for train_idx, val_idx in cv.split(X, y):
         estimator = clone(model)
-        sw = sample_weight[train_idx] if sample_weight is not None else None
         fit_estimator(
             name,
             estimator,
             X.iloc[train_idx],
             y.iloc[train_idx],
-            sw,
+            sample_weight[train_idx],
         )
         y_prob = estimator.predict_proba(X.iloc[val_idx])[:, 1]
         scores.append(roc_auc_score(y.iloc[val_idx], y_prob))
@@ -260,23 +238,6 @@ def calibrate_model(model, X_train, y_train):
     return calibrated
 
 
-def best_f1_threshold(y_true, y_prob):
-    precision, recall, thresholds = precision_recall_curve(y_true, y_prob)
-    if len(thresholds) == 0:
-        return 0.5
-
-    precision = precision[:-1]
-    recall = recall[:-1]
-    denominator = precision + recall
-    f1_scores = np.divide(
-        2 * precision * recall,
-        denominator,
-        out=np.zeros_like(denominator),
-        where=denominator != 0,
-    )
-    return thresholds[int(np.argmax(f1_scores))]
-
-
 def high_risk_cutoff(y_true, y_prob, low_max, min_precision=HIGH_RISK_MIN_PRECISION):
     """Lowest probability above low_max whose flagged cases reach min_precision."""
     precision, _recall, thresholds = precision_recall_curve(y_true, y_prob)
@@ -286,12 +247,9 @@ def high_risk_cutoff(y_true, y_prob, low_max, min_precision=HIGH_RISK_MIN_PRECIS
     return min(candidates) if candidates else None
 
 
-def evaluate_model(model, X_test, y_test, threshold=None):
-    """Score a model; pick the F1 threshold from this data only when none is given."""
+def evaluate_model(model, X_test, y_test, threshold):
     y_prob = model.predict_proba(X_test)[:, 1]
     default_pred = (y_prob >= 0.5).astype(int)
-    if threshold is None:
-        threshold = best_f1_threshold(y_test, y_prob)
     tuned_pred = (y_prob >= threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_test, tuned_pred).ravel()
     return {
@@ -514,37 +472,11 @@ def write_model_card(path, metadata):
     if ensemble := metadata.get("ensemble"):
         ensemble_note = (
             "\n## Probability Ensemble\n\n"
-            f"- Members: {', '.join(ensemble.get('members', ['mlp', 'lightgbm']))}\n"
+            f"- Members: {', '.join(ensemble['members'])}\n"
             f"- MLP weight: {ensemble['mlp_weight']}\n"
             f"- LightGBM weight: {ensemble['lightgbm_weight']}\n"
             "- Members fitted and calibrated on training data; blend weight and threshold "
             "selected on validation.\n"
-        )
-    optimization_note = ""
-    if metadata.get("optimization"):
-        optimization_note = """
-## Operating-point tradeoff
-
-The experimental target is recall >= 0.80 on validation, maximizing precision
-subject to this constraint. This is not a clinically approved target.
-The historical test split is reused for a paired comparison, not a new external
-validation set. See the metrics.json saved alongside this model card for model
-metrics. Intermediate experiment outputs and a separate baseline artifact are
-optional local outputs; they may have been removed during cleanup.
-Higher recall comes with more false positives and lower precision/accuracy/F1
-at the screening threshold. Ranking gains are small; do not describe them as a
-large model improvement. Historical integration tests and screenshots predate
-this artifact and must not be represented as reruns of the optimized model.
-"""
-    verification = metadata.get("verification")
-    if verification:
-        optimization_note += (
-            f"\n## Regression verification\n\n"
-            f"- Passed: {verification['passed']}\n"
-            f"- Warnings: {verification['warnings']}\n"
-            f"- Duration: {verification['duration_seconds']} seconds\n"
-            "- Includes real local Neo4j and API acceptance tests.\n"
-            "- Coverage was not remeasured in this run.\n"
         )
     path.write_text(
         f"""# Healthcare Diabetes Risk Model Card
@@ -580,7 +512,6 @@ healthcare AI prototype. It is not a diagnostic medical device.
 - Test F1 at that threshold: {test["f1"]}
 - Test precision / recall: {test["precision"]} / {test["recall"]}
 {ensemble_note}
-{optimization_note}
 """.rstrip()
         + "\n",
         encoding="utf-8",

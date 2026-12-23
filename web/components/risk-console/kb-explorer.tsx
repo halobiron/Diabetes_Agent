@@ -16,10 +16,10 @@ const DEFAULT_ENTITY = "type2_diabetes";
 
 /** Phần của đồ thị Neo4j mà hồ sơ này đã dùng, suy ra từ kết quả truy xuất. */
 function usedByResult(result: PredictionResult) {
-  const retrieved = result.retrieved_context ?? [];
+  const retrieved = result.retrieved_context;
   return {
-    keys: new Set([...retrieved.flatMap((item) => item.factors ?? []), ...(result.evidence_trail ?? []).map((item) => item.feature)]),
-    names: new Set(retrieved.flatMap((item) => item.supports ?? [])),
+    keys: new Set([...retrieved.flatMap((item) => item.factors), ...result.evidence_trail.map((item) => item.feature)]),
+    names: new Set(retrieved.flatMap((item) => item.supports)),
     evidence: new Set(retrieved.map((item) => item.evidence_id)),
   };
 }
@@ -64,12 +64,11 @@ export function KbPanel({ result }: { result: PredictionResult }) {
 }
 
 function SourceStatus({ graph, mine }: { graph: KbGraphData; mine: number }) {
-  const live = graph.source === "neo4j";
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
-      <span className={clsx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold", live ? "border-success/40 bg-success/10 text-success" : "border-warning/40 bg-warning/10 text-warning")}>
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-success/40 bg-success/10 px-2.5 py-1 font-semibold text-success">
         <Database aria-hidden="true" className="h-3.5 w-3.5" />
-        {live ? "Neo4j" : "File KB dự phòng"}
+        Neo4j
       </span>
       <span className="tabular-nums">{graph.entities.length} thực thể · {graph.relations.length} quan hệ · {graph.evidence_count} đoạn · {graph.source_count} nguồn</span>
       {mine > 0 ? (

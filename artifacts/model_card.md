@@ -51,3 +51,13 @@ this artifact and must not be represented as reruns of the optimized model.
 - Duration: 297.03 seconds
 - Includes real local Neo4j and API acceptance tests.
 - Coverage was not remeasured in this run.
+
+## NHANES adjustment (2026-12-23)
+
+- A logistic step on the model's log-odds plus family history (parent or sibling with diabetes)
+- Label: diagnosed diabetes or HbA1c >= 6.5%; prediabetes counts as negative, unlike BRFSS
+- Fitted on NHANES 2011-2016 (14,778 adults), scored once on 2017-March 2020 (7,167 adults)
+- Survey-weighted test: ROC AUC 0.826 -> 0.847, recall 0.74 -> 0.83, precision 0.35 -> 0.32,
+  people flagged 30% -> 36%, High level 4% -> 11%
+- Recall is still low under age 40 (0.39, 75 cases). Not validated on Vietnamese people.
+- Files: `nhanes_adjustment.json` (used by the application), `nhanes_metrics.json` (all figures)

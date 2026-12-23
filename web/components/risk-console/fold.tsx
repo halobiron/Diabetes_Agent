@@ -8,17 +8,15 @@ export function Fold({
   title,
   hint,
   cast,
-  defaultOpen = false,
   children,
 }: {
   title: string;
   hint: string;
   cast: CastId;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details open={defaultOpen} className="group rounded-2xl border-2 border-borderSoft bg-panel">
+    <details className="group rounded-2xl border-2 border-borderSoft bg-panel">
       <summary className="flex cursor-pointer list-none items-center gap-4 p-4 md:px-6 [&::-webkit-details-marker]:hidden">
         <Avatar id={cast} size={44} />
         <span className="min-w-0 flex-1">

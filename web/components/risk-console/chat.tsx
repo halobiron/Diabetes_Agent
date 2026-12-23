@@ -149,21 +149,22 @@ function Answer({ reply }: { reply: ChatReply }) {
         </ol>
       ) : null}
 
-      <details>
+      {trace.best_score !== undefined ? <details>
         <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">Cách hệ thống truy xuất (vết RAG)</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed">
           <li>Nhúng câu hỏi bằng <code>{trace.embedding_model}</code>.</li>
           <li>
-            So khớp cosine với {trace.passages_in_index} đoạn trong chỉ mục (điểm cao nhất {(trace.best_score ?? 0).toFixed(2)});
+            So khớp cosine với {trace.passages_in_index} đoạn trong chỉ mục, tính cả từng cặp câu (điểm cao nhất {trace.best_score.toFixed(2)});
             chỉ giữ đoạn từ {trace.min_relevance}, còn {trace.passages_above_floor ?? 0} đoạn.
           </li>
           <li>
             Đồ thị tri thức ({trace.kb_source}): yếu tố nguy cơ nhận ra trong câu hỏi: {trace.graph_factors.join(", ") || "không có"};
             {" "}{trace.graph_linked ?? 0} đoạn được cộng {trace.graph_boost} điểm.
           </li>
+          <li>Đoạn tiếng Việt được cộng {trace.vietnamese_boost} điểm; nguồn tiếng Anh chỉ đứng trước khi khớp câu hỏi rõ hơn.</li>
           <li>Xếp theo điểm cuối và ghép thành câu trả lời kèm trích dẫn.</li>
         </ol>
-      </details>
+      </details> : null}
     </div>
   );
 }

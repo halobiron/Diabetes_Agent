@@ -16,7 +16,9 @@ class MemoryAgent:
         self.client = create_persistent_client(chroma_path)
         self.collection = self.client.get_or_create_collection("patient_memory")
 
-    def store(self, patient_data, prob, risk, *, model_version=None, assessment_id=None, input_data=None):
+    def store(
+        self, patient_data, prob, risk, *, model_version=None, assessment_id=None, input_data=None
+    ):
         record_id = assessment_id or f"assessment-{uuid4()}"
         timestamp = datetime.now(timezone.utc).isoformat()
         document = self._patient_summary(patient_data, prob, risk)
@@ -85,6 +87,7 @@ class MemoryAgent:
         ("any_healthcare", "Tiếp cận dịch vụ y tế", None, "yes_no", "medical", 1),
         ("no_doc_bc_cost", "Rào cản chi phí khám", None, "yes_no", "medical", -1),
         ("diff_walk", "Khó khăn khi đi lại", None, "yes_no", "medical", -1),
+        ("family_history", "Gia đình có người mắc tiểu đường", None, "yes_no", "medical", 0),
         ("sex", "Giới tính", None, "sex", "profile", 0),
         ("general_health", "Sức khỏe tổng quát", None, "general_health", "medical", 0),
         ("mental_health_days", "Ngày sức khỏe tinh thần kém", "ngày", None, "medical", 0),
@@ -161,13 +164,22 @@ class MemoryAgent:
                 old, new = labels.get(int(old), old), labels.get(int(new), new)
             elif old_number is not None:
                 # 30.0 -> 30: whole numbers read better and match integer inputs.
-                old, new = (int(x) if x.is_integer() else round(x, 2) for x in (old_number, new_number))
+                old, new = (
+                    int(x) if x.is_integer() else round(x, 2) for x in (old_number, new_number)
+                )
             numeric = isinstance(old, (int, float)) and isinstance(new, (int, float))
-            changes.append({
-                "field": key, "label": label, "previous": old, "current": new, "unit": unit,
-                "delta": round(new - old, 3) if numeric else None,
-                "group": group, "direction": direction,
-            })
+            changes.append(
+                {
+                    "field": key,
+                    "label": label,
+                    "previous": old,
+                    "current": new,
+                    "unit": unit,
+                    "delta": round(new - old, 3) if numeric else None,
+                    "group": group,
+                    "direction": direction,
+                }
+            )
         return changes
 
     def _records(self, patient_id=None, with_inputs=False):
@@ -195,11 +207,13 @@ class MemoryAgent:
         annotated = []
         for index, record in enumerate(records[:count]):
             older = records[index + 1] if index + 1 < len(records) else None
-            annotated.append({
-                **{key: value for key, value in record.items() if key != "_inputs"},
-                # None marks the very first assessment: there is nothing to compare with.
-                "changes": self._diff(older["_inputs"], record["_inputs"]) if older else None,
-            })
+            annotated.append(
+                {
+                    **{key: value for key, value in record.items() if key != "_inputs"},
+                    # None marks the very first assessment: there is nothing to compare with.
+                    "changes": self._diff(older["_inputs"], record["_inputs"]) if older else None,
+                }
+            )
         return annotated
 
     def recall(self, patient_data, prob, risk, model_version):
@@ -219,12 +233,7 @@ class MemoryAgent:
             return context
         previous = full[0]["metadata"]
         previous_version = previous.get("model_version")
-        comparable = bool(
-            model_version
-            and previous_version
-            and model_version == previous_version
-            and model_version != "legacy-unversioned"
-        )
+        comparable = model_version == previous_version
         # Symptom scores are not probabilities for a real population; only their level is compared.
         has_delta = (
             comparable

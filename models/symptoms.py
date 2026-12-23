@@ -68,9 +68,7 @@ class SymptomRiskModel(RiskModel):
         self.model = artifact["model"]
         self.feature_names = list(SYMPTOM_FEATURES)
         self.default_values = artifact["default_values"]
-        self.training_frame = artifact["training_frame"].copy()
         self.artifact_metadata = metadata
-        self.is_trained = True
         return self
 
     def prepare_patient(self, patient_data):
@@ -87,18 +85,12 @@ class SymptomRiskModel(RiskModel):
         patient = super().prepare_patient(raw)
         # Unused lifestyle inputs must not become fabricated patient facts.
         unanswered = []
-        for feature, key in self.FEATURE_KEYS.items():
-            aliases = self.OPTIONAL_FIELD_KEYS.get(feature, (key, feature))
-            if self._get(raw, *aliases) is None:
-                patient.pop(key, None)
+        for feature, field in self.REQUEST_KEYS.items():
+            if raw.get(field) is None:
+                del patient[self.FEATURE_KEYS[feature]]
                 unanswered.append(feature)
         patient.update({key: int(value) for key, value in symptoms.items()})
         patient["symptoms"] = dict(symptoms)
         patient["screening_mode"] = "symptoms"
-        if raw.get("sex") is None:
-            patient.pop("sex", None)
-            unanswered.append("Sex")
         patient["unanswered_fields"] = unanswered
-        patient["defaulted_fields"] = []
-        patient["optional_field_count"] = 0
         return patient

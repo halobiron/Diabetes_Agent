@@ -21,6 +21,7 @@ Nguồn định nghĩa: [Kaggle](https://www.kaggle.com/datasets/alexteboul/diab
 
 - Đầu vào cần tuổi, huyết áp và BMI hoặc đủ chiều cao/cân nặng. Chiều cao tính bằng cm, cân nặng kg, huyết áp tâm thu mmHg. API không nhận glucose.
 - Mô hình BRFSS dùng 21 đặc trưng; tuổi đổi thành nhóm, chiều cao/cân nặng dùng để tính BMI. Trường tùy chọn còn thiếu không bị điền giá trị giả định: ước tính được lấy trung bình trên câu trả lời của 100 người gần tuổi nhất trong dữ liệu huấn luyện.
+- Từ 23/12/2026, xác suất được hiệu chỉnh theo NHANES và có thêm câu `family_history` (bố, mẹ, anh chị em ruột mắc tiểu đường). Nhãn của bước này là đã được chẩn đoán hoặc HbA1c từ 6,5%, không gồm tiền tiểu đường. Chi tiết ở [mục 8](anh_xa_dac_trung_va_nguong_rui_ro.md).
 
 | Thành phần hiện có | Đầu vào chính → đầu ra |
 | --- | --- |

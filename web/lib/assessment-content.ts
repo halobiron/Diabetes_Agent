@@ -40,11 +40,10 @@ function actionItems(text: string): string[] {
   return actions;
 }
 
-/** Legacy fallback prose has fixed sections; LLM prose is free-form Markdown. */
+/** Split the advice into actions and a closing note; its evidence and history have their own tabs. */
 export function assessmentContent(result: Pick<PredictionResult, "recommendation" | "retrieved_context">) {
   const text = result.recommendation;
   const sources = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*|__)?Nguồn(?: tham khảo)?\s*:(?:\*\*|__)?/i.exec(text);
-  const sourceText = sources ? text.slice(sources.index + sources[0].length) : "";
   const bodyWithHistory = sources ? text.slice(0, sources.index) : text;
   const history = /\s*(?:#{1,6}[ \t]+)?(?:\*\*|__)?Lịch sử đánh giá\s*:(?:\*\*|__)?/i.exec(bodyWithHistory);
   const body = history ? bodyWithHistory.slice(0, history.index) : bodyWithHistory;
@@ -52,28 +51,9 @@ export function assessmentContent(result: Pick<PredictionResult, "recommendation
   const before = label ? body.slice(0, label.index) : body;
   const after = label ? body.slice(label.index + label[0].length) : "";
 
-  const sourceMap = new Map<number, { title: string; url?: string }>();
-  for (const line of sourceText.split(/\n+/)) {
-    const match = /^\s*\[(\d+)\]\s*(.*?)(?:\s+-\s+(https?:\/\/\S+))?\s*$/.exec(line);
-    if (match) sourceMap.set(Number(match[1]), { title: match[2], url: match[3] });
-  }
-  const legacy: EvidenceItem[] = [];
-  let end = 0;
-  for (const match of after.matchAll(/([\s\S]+?)\s*\[(\d+)\]/g)) {
-    const n = Number(match[2]);
-    const source = sourceMap.get(n);
-    legacy.push({ n, citation: {
-      evidence_id: `legacy-${n}`,
-      text: match[1].trim(),
-      source_title: source?.title ?? "",
-      url: source?.url,
-    } });
-    end = (match.index ?? 0) + match[0].length;
-  }
-
   // Citation numbers follow the API order, matching the recommender's [n] markers.
-  const evidence: EvidenceItem[] = result.retrieved_context.length
-    ? result.retrieved_context.map((citation, index) => ({ n: index + 1, citation }))
-    : legacy;
-  return { actions: actionItems(before.trim()), evidence, note: after.slice(end).trim() };
+  const evidence: EvidenceItem[] = result.retrieved_context.map((citation, index) => ({ n: index + 1, citation }));
+  // What follows the last quoted passage "[n]" is a remark about the evidence.
+  const note = after.replace(/^[\s\S]*\[\d+\]/, "").trim();
+  return { actions: actionItems(before.trim()), evidence, note };
 }

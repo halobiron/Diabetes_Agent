@@ -58,7 +58,7 @@ type Column = {
   sub: string;
   title: string;
   risk: string;
-  changes: AssessmentChange[] | null | undefined;
+  changes: AssessmentChange[] | null;
 };
 type Row = {
   field: string;
@@ -81,9 +81,9 @@ function buildRows(columns: Column[]): Row[] {
       if (!row) {
         row = {
           field: change.field,
-          label: change.label ?? change.field,
+          label: change.label,
           unit: change.unit,
-          group: change.group ?? "profile",
+          group: change.group,
           kind: typeof change.current === "number" ? "number" : change.current === "Có" || change.current === "Không" ? "bool" : "text",
           values: Array(columns.length).fill(undefined),
           changes: Array(columns.length).fill(undefined),
@@ -93,7 +93,7 @@ function buildRows(columns: Column[]): Row[] {
       row.values[index] = change.current;
       row.values[index - 1] = change.previous;
       row.changes[index] = change;
-      if (row.kind === "bool" && change.direction && change.direction !== "neutral") {
+      if (row.kind === "bool" && change.direction !== "neutral") {
         row.favourable = change.direction === "better" ? String(change.current) : String(change.previous);
       }
     }
@@ -148,8 +148,7 @@ function ValueCell({ row, index }: { row: Row; index: number }) {
 
   if (!change) return <span className="text-sm text-muted tabular-nums">{number(value)}</span>;
 
-  const direction = change.direction ?? "neutral";
-  const { chip, Icon, label } = TONE[direction];
+  const { chip, Icon, label } = TONE[change.direction];
   const rises = typeof value === "number" && typeof previous === "number" && value > previous;
   const falls = typeof value === "number" && typeof previous === "number" && value < previous;
   const Glyph = rises ? ArrowUp : falls ? ArrowDown : Icon;
@@ -168,7 +167,8 @@ function ValueCell({ row, index }: { row: Row; index: number }) {
 export function PatientHistory({ result }: { result: PredictionResult }) {
   const scroller = useRef<HTMLDivElement>(null);
   const memory = result.memory_context;
-  const latestId = memory?.previous?.id;
+  const previous = memory.previous;
+  const latestId = previous?.id;
 
   // On narrow screens the newest column ("Lần này") is the one that matters; start scrolled to it.
   useEffect(() => {
@@ -176,20 +176,17 @@ export function PatientHistory({ result }: { result: PredictionResult }) {
     if (el) el.scrollLeft = el.scrollWidth;
   }, [latestId]);
 
-  const previous = memory?.previous;
-  const comparison = memory?.prediction_comparison;
-
   const header = (
     <section aria-labelledby="history-profile-title" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <div className="min-w-0">
         <h3 id="history-profile-title" className="text-sm font-semibold text-muted">Mã hồ sơ</h3>
         <p className="break-all font-mono text-lg font-bold tracking-wide" style={{ color: NHO.ink }}>{result.patient_id}</p>
       </div>
-      {result.patient_id ? <CopyId id={result.patient_id} /> : null}
+      <CopyId id={result.patient_id} />
     </section>
   );
 
-  if (!memory || memory.status === "unavailable") {
+  if (memory.status === "unavailable") {
     return (
       <div className="space-y-5">
         {header}
@@ -200,12 +197,11 @@ export function PatientHistory({ result }: { result: PredictionResult }) {
     );
   }
 
-  const saveFailed = result.memory_saved === false;
-  const alert = saveFailed ? (
+  const alert = result.memory_saved ? null : (
     <p role="alert" className="rounded-xl bg-danger/5 p-3 text-sm text-danger">Chưa lưu được lượt này; lịch sử sẽ chưa có kết quả mới nhất.</p>
-  ) : null;
+  );
 
-  if (memory.status === "first_assessment" || !previous) {
+  if (!previous) {
     return (
       <div className="space-y-5">
         {header}
@@ -233,7 +229,6 @@ export function PatientHistory({ result }: { result: PredictionResult }) {
     { id: "current", current: true, label: "Lần này", sub: "", title: "Lần đánh giá hiện tại", risk: result.risk, changes: memory.changes },
   ];
   const rows = buildRows(columns);
-  const missingChanges = columns.slice(1, -1).some((column) => column.changes === undefined);
 
   const latest = memory.changes;
   const better = latest.filter((c) => c.direction === "better").length;
@@ -267,9 +262,9 @@ export function PatientHistory({ result }: { result: PredictionResult }) {
               <>giữ ở mức <RiskTag risk={result.risk} /></>
             )}
           </span>
-          {comparison?.probability_delta != null ? (
+          {memory.prediction_comparison?.probability_delta != null ? (
             <span className="tabular-nums text-muted">
-              Xác suất {percent(comparison.previous_probability ?? 0)} <span aria-hidden="true">→</span><span className="sr-only">thành</span> <strong className="text-ink">{percent(comparison.current_probability)}</strong>
+              Xác suất {percent(previous.metadata.probability)} <span aria-hidden="true">→</span><span className="sr-only">thành</span> <strong className="text-ink">{percent(result.probability)}</strong>
             </span>
           ) : null}
         </div>
@@ -277,11 +272,6 @@ export function PatientHistory({ result }: { result: PredictionResult }) {
 
       <section aria-labelledby="history-table-title" className="space-y-2">
         <h3 id="history-table-title" className="text-base font-bold">Thói quen và chỉ số qua các lần</h3>
-        {missingChanges ? (
-          <p role="status" className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
-            Máy chủ chưa trả về thay đổi của các lần cũ. Hãy khởi động lại API để thấy đủ bảng.
-          </p>
-        ) : null}
         <div
           ref={scroller}
           role="region"

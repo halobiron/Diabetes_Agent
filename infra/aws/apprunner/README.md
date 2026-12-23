@@ -68,7 +68,7 @@ curl -s "https://<api_service_url>/health"
 curl -s "https://<api_service_url>/v1/predict/summary" \
   -H "Authorization: Bearer <api_token>" \
   -H "Content-Type: application/json" \
-  -d '{"age":52,"height_cm":170,"weight_kg":88,"bp":142,"glucose":160}'
+  -d '{"age":52,"height_cm":170,"weight_kg":88,"bp":142}'
 ```
 
 Open the Next.js console:

@@ -24,6 +24,7 @@ export const BLANK_INPUT: PatientInput = {
   mental_health_days: null,
   physical_health_days: null,
   diff_walk: null,
+  family_history: null,
   sex: null,
   education: null,
   income: null,

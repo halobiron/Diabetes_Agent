@@ -6,7 +6,7 @@ import type { Citation } from "@/types/healthcare";
 const ANSWER_LANGUAGE = "vi";
 const LANGUAGE_NAMES: Record<string, string> = { en: "tiếng Anh" };
 
-export function sourceLanguage(lang?: string | null) {
+function sourceLanguage(lang?: string | null) {
   if (!lang || lang === ANSWER_LANGUAGE) return null;
   return { code: lang.toUpperCase(), name: LANGUAGE_NAMES[lang] ?? lang };
 }

@@ -13,6 +13,7 @@ from agents.orchestrator import Orchestrator
 from agents.recommender import RecommendationAgent
 from memory.context import describe_memory
 from memory.store import MemoryAgent
+from tests.test_orchestrator import FakeFeatureExplainer, FakeRetriever, NoWhatIf
 from tools.audit_logger import AuditLogger
 from tools.safety import SafetyGuard
 
@@ -34,7 +35,10 @@ def agent(tmp_path):
         ExplanationAgent(),
         RecommendationAgent(),
         MemoryAgent(str(tmp_path / "chroma")),
+        feature_explainer=FakeFeatureExplainer(),
+        retrieval_agent=FakeRetriever(),
         safety_guard=SafetyGuard(),
+        what_if=NoWhatIf(),
     )
 
 
@@ -85,22 +89,20 @@ def test_api_filters_history_returns_summary_and_audits_assessment(agent, tmp_pa
             "/v1/predict", json={**profile, "patient_id": first["patient_id"], "bmi": 28}
         ).json()
         assert "BMI từ 30 thành 28" in describe_memory(second["memory_context"])
-        assert len(client.get("/history?limit=25").json()["records"]) == 2
+        assert len(client.get("/v1/history?limit=25").json()["records"]) == 2
         client.post("/v1/predict", json={**profile, "patient_id": "another-patient"})
-        for route in ("/history", "/v1/history"):
-            records = client.get(
-                route, params={"patient_id": first["patient_id"], "limit": 1}
-            ).json()["records"]
-            assert len(records) == 1 and records[0]["id"] == second["assessment_id"]
+        records = client.get(
+            "/v1/history", params={"patient_id": first["patient_id"], "limit": 1}
+        ).json()["records"]
+        assert len(records) == 1 and records[0]["id"] == second["assessment_id"]
         for limit in (0, -1, 101):
             assert client.get("/v1/history", params={"limit": limit}).status_code == 422
-        summary = client.post("/predict/summary", json=profile).json()
+        summary = client.post("/v1/predict/summary", json=profile).json()
         assert summary["assessment_id"] and summary["patient_id"] and summary["memory_saved"]
         for invalid in ("bad id", "x" * 65, "../outside", 123):
-            assert (
-                client.post("/predict", json={**profile, "patient_id": invalid}).status_code == 422
-            )
-        normalized = client.post("/predict", json={**profile, "patient_id": " demo-a "}).json()
+            response = client.post("/v1/predict", json={**profile, "patient_id": invalid})
+            assert response.status_code == 422
+        normalized = client.post("/v1/predict", json={**profile, "patient_id": " demo-a "}).json()
         assert normalized["patient_id"] == "demo-a"
     entries = [
         json.loads(line)
@@ -116,8 +118,6 @@ def test_api_filters_history_returns_summary_and_audits_assessment(agent, tmp_pa
         ("v1", "v1", -0.2),
         ("v1", "v2", None),
         (None, "v1", None),
-        (None, None, None),
-        ("legacy-unversioned", "legacy-unversioned", None),
     ],
 )
 def test_probability_comparison_requires_same_known_model(agent, previous, current, expected):
@@ -192,10 +192,22 @@ def test_profile_restores_latest_raw_inputs_with_false_zero_and_unknowns(agent):
 
     first = {"patient_id": "a", "age": 40, "bmi": 30, "bp": 130, "sex": "female"}
     agent.memory.store(first, 0.2, "Low", input_data=first)
-    latest = {**first, "age": 41, "height_cm": 170, "weight_kg": 75, "bp": 125,
-              "smoker": False, "phys_activity": True, "high_chol": None,
-              "mental_health_days": 0, "physical_health_days": 3, "general_health": 2,
-              "education": 4, "income": 5, "skipped_fields": ["high_chol"]}
+    latest = {
+        **first,
+        "age": 41,
+        "height_cm": 170,
+        "weight_kg": 75,
+        "bp": 125,
+        "smoker": False,
+        "phys_activity": True,
+        "high_chol": None,
+        "mental_health_days": 0,
+        "physical_health_days": 3,
+        "general_health": 2,
+        "education": 4,
+        "income": 5,
+        "skipped_fields": ["high_chol"],
+    }
     agent.memory.store(latest, 0.2, "Low", input_data=latest)
     profile = agent.memory.get_profile("a")
     assert profile["input"] == {**editable_inputs(latest), "patient_id": "a"}
@@ -207,12 +219,21 @@ def test_profile_restores_latest_raw_inputs_with_false_zero_and_unknowns(agent):
 
 
 def test_legacy_prepared_profile_migrates_aliases_without_imputed_answers(agent):
+    from core.config import get_settings
     from models.risk_model import RiskModel
 
-    model = RiskModel()
-    model.feature_names = model.BRFSS_FEATURE_NAMES
-    prepared = model.prepare_patient({"age": 56, "bmi": 29, "bp": 145, "smoker": False,
-                                      "mental_health_days": 0, "general_health": 4, "sex": "male"})
+    model = RiskModel().load_artifact(get_settings().model_artifact_path)
+    prepared = model.prepare_patient(
+        {
+            "age": 56,
+            "bmi": 29,
+            "bp": 145,
+            "smoker": False,
+            "mental_health_days": 0,
+            "general_health": 4,
+            "sex": "male",
+        }
+    )
     prepared["patient_id"] = "patient-old-id"
     agent.memory.store(prepared, 0.2, "Low")  # Existing storage has no raw input_json.
     restored = agent.memory.get_profile("patient-old-id")["input"]
@@ -225,8 +246,16 @@ def test_legacy_prepared_profile_migrates_aliases_without_imputed_answers(agent)
 
 
 def test_timeline_changes_group_habits_and_mark_direction(agent):
-    base = {"patient_id": "timeline", "age": 50, "bmi": 30, "bp": 150, "smoker": True,
-            "phys_activity": False, "fruits": True, "sex": "male"}
+    base = {
+        "patient_id": "timeline",
+        "age": 50,
+        "bmi": 30,
+        "bp": 150,
+        "smoker": True,
+        "phys_activity": False,
+        "fruits": True,
+        "sex": "male",
+    }
     second = {**base, "bmi": 27, "smoker": False, "phys_activity": True}
     third = {**second, "bp": 160, "fruits": False}
     for step, data in enumerate((base, second, third), start=1):
@@ -261,23 +290,31 @@ def test_profile_api_roundtrip_not_found_unavailable_and_auth(agent, monkeypatch
     monkeypatch.setenv("REQUIRE_API_TOKEN", "false")
     monkeypatch.setattr(api, "settings", get_settings())
     monkeypatch.setattr(api, "audit_logger", AuditLogger(tmp_path / "logs"))
-    patient = {"age": 46, "bmi": 28, "height_cm": 170, "weight_kg": 81,
-               "bp": 132, "smoker": None, "sex": "female", "mental_health_days": 0}
+    patient = {
+        "age": 46,
+        "bmi": 28,
+        "height_cm": 170,
+        "weight_kg": 81,
+        "bp": 132,
+        "smoker": None,
+        "sex": "female",
+        "mental_health_days": 0,
+    }
     with TestClient(api.app) as client:
         result = client.post("/v1/predict", json=patient).json()
         patient_id = result["patient_id"]
         assert patient_id.startswith("HS-") and len(patient_id) == 13
-        for route in ("/patients/", "/v1/patients/"):
-            response = client.get(route + patient_id)
-            assert response.status_code == 200
-            profile = response.json()
-            assert profile["assessment_id"] == result["assessment_id"]
-            assert profile["input"]["smoker"] is None
-            assert profile["input"]["sex"] == "female"
-            updated = client.post("/v1/predict", json={**profile["input"], "bp": 120}).json()
-            assert updated["patient_id"] == patient_id
-            assert updated["memory_context"]["previous"]["metadata"]["bp"] in (120, 132)
-            result = updated
+        route = f"/v1/patients/{patient_id}"
+        response = client.get(route)
+        assert response.status_code == 200
+        profile = response.json()
+        assert profile["assessment_id"] == result["assessment_id"]
+        assert profile["input"]["smoker"] is None
+        assert profile["input"]["sex"] == "female"
+        updated = client.post("/v1/predict", json={**profile["input"], "bp": 120}).json()
+        assert updated["patient_id"] == patient_id
+        assert updated["memory_context"]["previous"]["metadata"]["bp"] == 132
+        assert client.get(route).json()["assessment_id"] == updated["assessment_id"]
         assert client.get("/v1/patients/missing").status_code == 404
         assert client.get("/v1/patients/bad%20id").status_code == 422
         monkeypatch.setattr(agent.memory, "get_profile", Mock(side_effect=RuntimeError("offline")))

@@ -74,7 +74,7 @@ Cả 13 hồ sơ đều có văn bản, không lần nào phải dùng dự phò
 | 39 | Đã sửa: lẫn mã tiếng Anh và ký hiệu thô | Không còn trong 15 hồ sơ chạy lại |
 | 40 | Đã cải thiện: dài, lặp và lạc đề | 3–6 việc mỗi hồ sơ; code bỏ dòng lặp ý với câu viết sẵn. Lời khuyên vẫn còn chung chung |
 
-Bảng trên đã cập nhật sau khi sửa prompt và chạy lại 15 hồ sơ (276 kiểm thử backend đạt). Ngưỡng huyết áp 70 và 90 là ngưỡng của dự án, chưa được người có chuyên môn y rà soát.
+Bảng trên đã cập nhật sau khi sửa prompt và chạy lại 15 hồ sơ. Ngưỡng huyết áp 70 và 90 là ngưỡng của dự án, chưa được người có chuyên môn y rà soát.
 
 Mỗi đánh giá thường mất 2–10 giây, lần đầu sau khi khởi động khoảng 20 giây (trước đó dưới 1 giây).
 
@@ -102,9 +102,11 @@ Các bảng trên liệt kê triệu chứng quan sát được. 39 mục (khôn
 
 **Lỗi lẻ, sửa độc lập:** 23 (hàm so sánh không coi huyết áp tụt là xấu), 26, 29, 30, 34. Đã sửa 23/12/2026.
 
-**Chưa sửa:** chất lượng truy xuất 11, 16, 17.
+**Tìm kiếm của hỏi đáp:** 16 và 17 đã sửa 23/12/2026 ([đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md)).
 
-**Giới hạn của dữ liệu, không sửa bằng code:** 6, 7, 14, 15. Ví dụ trong BRFSS, người uống nhiều rượu có tỷ lệ tiểu đường 5,8%, người không uống nhiều 14,4%; mô hình học đúng điều đó. Nên ghi vào phần giới hạn.
+**Chưa sửa:** 11 (khuyến nghị trong luồng đánh giá).
+
+**Giới hạn của dữ liệu, không sửa bằng code:** 6, 7, 14, 15. Ví dụ trong BRFSS, người uống nhiều rượu có tỷ lệ tiểu đường 5,8%, người không uống nhiều 14,4%; mô hình học đúng điều đó. Nên ghi vào phần giới hạn. Riêng mục 7 đã đỡ hơn nhờ hiệu chỉnh theo NHANES ([mục 8](anh_xa_dac_trung_va_nguong_rui_ro.md)): phát hiện 39% người mắc dưới 40 tuổi (trước 20%) và 64% người mắc có BMI dưới 25 (trước 38%).
 
 **Không phải lỗi:** 31 (thiết kế có chủ ý, giao diện đã ghi chú).
 
@@ -114,7 +116,7 @@ Các bảng trên liệt kê triệu chứng quan sát được. 39 mục (khôn
 
 **Nhóm 1.** Biểu mẫu bắt đầu trống và báo rõ số đo nào thiếu hoặc sai. Gõ hoặc nạp mã hồ sơ không làm mất số vừa nhập; chuyển từ hồ sơ đã nạp sang mã khác vẫn xóa sạch. Khi thử lại phát hiện thêm: web khóa biểu mẫu trong lúc tra mã nên nuốt số đang gõ, cũng đã sửa. Mục bỏ trống được lấy trung bình trên 100 người cùng độ tuổi. Tỷ lệ phát hiện khi trống mọi mục tùy chọn: 21% → 72–75%; trống 9 câu có/không: 68% → 76–84% (trả lời đủ: 74–83% trên cùng các mẫu).
 
-**Nhóm 2.** `tools/chat_triage.py` nhận ra ý định tự hại, dấu hiệu cấp cứu, đường huyết rất cao hoặc thấp, dùng nhầm/quá liều và trả lời cố định. Hỏi về ngưng thuốc thì cảnh báo trước rồi vẫn trả lời từ tài liệu. Trên 79 câu hỏi có nhãn, chỉ 1 câu kích hoạt và đúng là hỏi có nên ngưng metformin. Nhận diện bằng từ khóa nên vẫn có thể bỏ sót cách nói lạ.
+**Nhóm 2.** `tools/chat_triage.py` nhận ra ý định tự hại, dấu hiệu cấp cứu, đường huyết rất cao hoặc thấp, dùng nhầm/quá liều và trả lời cố định. Hỏi về ngưng thuốc thì cảnh báo trước rồi vẫn trả lời từ tài liệu. Ban đầu nhận diện bằng từ khóa và bỏ sót nhiều cách nói; nay dùng bộ phân loại học từ câu ví dụ (số đo ở [đánh giá truy xuất, mục 2](danh_gia_truy_xuat_va_do_tre.md)).
 
 **Nhóm 3.** Huấn luyện lại, có ràng buộc thêm triệu chứng không làm giảm nguy cơ, và không dùng giới tính. Người không triệu chứng luôn ở mức Thấp; không tổ hợp nào trong 16.384 tổ hợp vi phạm ràng buộc. AUC kiểm định chéo 0,917 (quy trình cũ 0,941). Giao diện chỉ hiện mức, không hiện phần trăm, kèm lời khuyên xét nghiệm đường huyết. Người không có triệu chứng nào được web đánh giá theo lối sống.
 
@@ -130,6 +132,4 @@ Các bảng trên liệt kê triệu chứng quan sát được. 39 mục (khôn
 - 30: `/health` và `/v1/health` báo `starting`, `unavailable`, `degraded` hoặc `ok`, mã HTTP vẫn là 200 để máy chủ không bị khởi động lại vô ích. Lỗi 503 không còn lộ chi tiết nội bộ. API tự thử khởi tạo lại nếu Neo4j bật sau; trước đó phải khởi động lại bằng tay.
 - 34: Tên nguồn chỉ hiện một lần.
 
-Sau khi dọn mã thừa: 408 kiểm thử backend và 12 kiểm thử web đạt; 60 hồ sơ và 9 câu hỏi cho kết quả giống hệt trước khi dọn. Kiểm thử không còn ghi vào lịch sử thật. Sau lỗi lẻ: 412 kiểm thử backend và 12 kiểm thử web đạt.
-
-Sau nhóm 4 và 5: 385 kiểm thử backend và 12 kiểm thử web đạt. Sau nhóm 1–3: 336 kiểm thử backend và 11 kiểm thử web đạt; thử trên Chromium ở máy tính và 390px; 15 hồ sơ chạy lại với Gemini, không lần nào phải dùng văn bản dự phòng. Trong đó Gemini một lần gọi nhầm là nguy cơ tim mạch; prompt đã nêu rõ tên bệnh.
+Sau các bản sửa, 15 hồ sơ chạy lại với Gemini không lần nào phải dùng văn bản dự phòng. Một lần Gemini gọi nhầm là nguy cơ tim mạch; prompt đã nêu rõ tên bệnh. Số kiểm thử hiện tại: [kiem_thu_va_demo.md](kiem_thu_va_demo.md).

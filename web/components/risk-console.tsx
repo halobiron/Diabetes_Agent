@@ -16,7 +16,7 @@ import { Hero } from "./risk-console/hero";
 import { InputReview } from "./risk-console/input-review";
 import { missingFollowupFields } from "./risk-console/followup-fields";
 import { GroupedFollowup } from "./risk-console/grouped-followup";
-import { FollowupChange, NextQuestion } from "./risk-console/next-question";
+import { FollowupChange } from "./risk-console/followup-change";
 import { Intake } from "./risk-console/intake";
 import type { ProfileLookupState } from "./risk-console/profile-field";
 
@@ -46,8 +46,8 @@ function RiskConsoleInner() {
   const mutation = useMutation({
     mutationFn: createPrediction,
     onSuccess: (result, input) => {
-      const savedInput = { ...input, patient_id: result.patient_id ?? input.patient_id };
-      loadedProfileId.current = savedInput.patient_id ?? null;
+      const savedInput = { ...input, patient_id: result.patient_id };
+      loadedProfileId.current = result.patient_id;
       setLastResult(result);
       setLastInput(savedInput);
       setForm(savedInput);
@@ -198,7 +198,7 @@ function RiskConsoleInner() {
           {updatedFrom && updatedFrom !== result ? <FollowupChange before={updatedFrom} after={result} /> : null}
           {groupedFields.length > 0 ? (
             <GroupedFollowup
-              key={result.request_id ?? groupedFields.map(({ field }) => field).join(",")}
+              key={result.request_id}
               result={result}
               input={lastInput ?? form}
               skipped={lastInput?.skipped_fields ?? []}
@@ -206,16 +206,8 @@ function RiskConsoleInner() {
               error={mutation.error}
               onAnswer={answerQuestion}
             />
-          ) : result.followup ? (
-            <NextQuestion
-              key={`${result.request_id ?? "result"}:${result.followup.id}`}
-              question={result.followup}
-              pending={mutation.isPending}
-              error={mutation.error}
-              onAnswer={answerQuestion}
-            />
           ) : null}
-          <Assessment result={result} scales={result.measurement_scales ?? []} />
+          <Assessment result={result} scales={result.measurement_scales} />
         </main>
       )}
     </div>

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 export type CastId = "tiep" | "mo" | "nho" | "chung" | "luat" | "goi";
 export type Mood = "neutral" | "happy" | "worried" | "think" | "talk" | "wave";
 
-export type CastMember = {
+type CastMember = {
   id: CastId;
   name: string;
   role: string;
@@ -201,7 +201,7 @@ export function useInView<T extends Element>(): [React.RefObject<T | null>, bool
 }
 
 /** Gõ chữ từng ký tự; tôn trọng prefers-reduced-motion. */
-export function useTypewriter(text: string, run = true, charsPerSecond = 55): { shown: string; done: boolean } {
+function useTypewriter(text: string, run = true, charsPerSecond = 55): { shown: string; done: boolean } {
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!run) {

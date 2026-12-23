@@ -10,8 +10,8 @@ class StateTracker:
         self.evidence = "none"
         self.history = []
 
-    def update(self, safety, evidence_status):
-        """Refresh evidence; safety rules retain their separate escalation override."""
+    def update(self, evidence_status):
+        """Refresh the evidence status; safety rules act on the result separately."""
         self.evidence = evidence_status
         return self.state
 

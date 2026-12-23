@@ -10,8 +10,8 @@ from agents.recommender import RecommendationAgent
 from tools.safety import SafetyGuard
 
 
-def assess(bp, risk="Low", probability=0.05):
-    return SafetyGuard().assess({"age": 40, "bmi": 25.0, "bp": bp}, probability, risk)
+def assess(bp):
+    return SafetyGuard().assess({"age": 40, "bmi": 25.0, "bp": bp}, "Low")
 
 
 @pytest.mark.parametrize(

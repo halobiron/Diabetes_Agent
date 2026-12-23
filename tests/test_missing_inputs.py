@@ -12,15 +12,34 @@ from tools.what_if import WhatIfSimulator
 ROOT = Path(__file__).resolve().parents[1]
 MEASURED = {"age": 60, "height_cm": 165, "weight_kg": 80, "bp": 140}
 HEALTHY = {
-    "high_chol": False, "chol_check": True, "smoker": False, "stroke": False,
-    "heart_disease_or_attack": False, "phys_activity": True, "fruits": True, "veggies": True,
-    "heavy_alcohol_consump": False, "any_healthcare": True, "no_doc_bc_cost": False,
-    "general_health": 2, "mental_health_days": 0, "physical_health_days": 0, "diff_walk": False,
-    "sex": "female", "education": 5, "income": 7,
+    "high_chol": False,
+    "chol_check": True,
+    "smoker": False,
+    "stroke": False,
+    "heart_disease_or_attack": False,
+    "phys_activity": True,
+    "fruits": True,
+    "veggies": True,
+    "heavy_alcohol_consump": False,
+    "any_healthcare": True,
+    "no_doc_bc_cost": False,
+    "general_health": 2,
+    "mental_health_days": 0,
+    "physical_health_days": 0,
+    "diff_walk": False,
+    "sex": "female",
+    "education": 5,
+    "income": 7,
 }
 UNHEALTHY = {
-    **HEALTHY, "high_chol": True, "heart_disease_or_attack": True, "phys_activity": False,
-    "general_health": 5, "physical_health_days": 30, "diff_walk": True, "income": 2,
+    **HEALTHY,
+    "high_chol": True,
+    "heart_disease_or_attack": True,
+    "phys_activity": False,
+    "general_health": 5,
+    "physical_health_days": 30,
+    "diff_walk": True,
+    "income": 2,
 }
 
 
@@ -30,8 +49,12 @@ def model():
 
 
 def test_unanswered_lies_between_the_healthy_and_unhealthy_answers(model):
-    blank = model.predict(MEASURED)
-    assert model.predict({**MEASURED, **HEALTHY}) < blank < model.predict({**MEASURED, **UNHEALTHY})
+    blank = model.assess(MEASURED)[0]
+    assert (
+        model.assess({**MEASURED, **HEALTHY})[0]
+        < blank
+        < model.assess({**MEASURED, **UNHEALTHY})[0]
+    )
 
 
 def test_estimate_is_the_average_over_people_of_the_same_age(model):
@@ -41,13 +64,13 @@ def test_estimate_is_the_average_over_people_of_the_same_age(model):
     people = model._background_rows(row["Age"].iloc[0])
     assert len(people) == BACKGROUND_ROWS and (people["Age"] - row["Age"].iloc[0]).abs().max() <= 1
     share = people["HighChol"].mean()
-    yes, no = (model.predict({**MEASURED, **HEALTHY, "high_chol": v}) for v in (True, False))
+    yes, no = (model.assess({**MEASURED, **HEALTHY, "high_chol": v})[0] for v in (True, False))
     assert np.isclose(model.probability(row), share * yes + (1 - share) * no)
 
 
 def test_same_input_gives_the_same_estimate(model):
     again = RiskModel().load_artifact(ROOT / "artifacts/risk_model.joblib")
-    assert model.predict(MEASURED) == model.predict(MEASURED) == again.predict(MEASURED)
+    assert model.assess(MEASURED)[0] == model.assess(MEASURED)[0] == again.assess(MEASURED)[0]
 
 
 def test_complete_answers_are_scored_directly(model):
@@ -64,7 +87,7 @@ def test_explanations_and_scenarios_work_with_unanswered_inputs(model):
     assert all(f["impact"] == 0 for f in features if f["defaulted"])
     simulator = WhatIfSimulator(model)
     before = simulator.scenarios(patient)["probability_before"]
-    assert before == model.predict(MEASURED)
+    assert before == model.assess(MEASURED)[0]
     question = simulator.most_informative_unknown(patient)
     low, high = sorted((question["probability_if_no"], question["probability_if_yes"]))
     assert low < before < high

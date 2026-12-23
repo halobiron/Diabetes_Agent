@@ -10,12 +10,12 @@ export const KB_COLUMNS = [
   { label: "Test", title: "Xét nghiệm" },
 ] as const;
 
-export const RELATION_TEXT: Record<string, { outgoing: string; incoming: string; short: string; tone: string }> = {
-  INCREASES_RISK_OF: { outgoing: "làm tăng nguy cơ", incoming: "chịu nguy cơ tăng do", short: "tăng nguy cơ", tone: "text-danger" },
-  REDUCES_RISK_OF: { outgoing: "giúp giảm nguy cơ", incoming: "được giảm nguy cơ nhờ", short: "giảm nguy cơ", tone: "text-success" },
-  ADDRESSES: { outgoing: "giúp cải thiện", incoming: "được cải thiện nhờ", short: "cải thiện", tone: "text-success" },
-  DIAGNOSES: { outgoing: "dùng để chẩn đoán", incoming: "được chẩn đoán bằng", short: "chẩn đoán", tone: "text-info" },
-  SHOULD_TEST_WITH: { outgoing: "nên xét nghiệm bằng", incoming: "là lý do nên làm", short: "nên xét nghiệm", tone: "text-info" },
+export const RELATION_TEXT: Record<string, { outgoing: string; incoming: string; tone: string }> = {
+  INCREASES_RISK_OF: { outgoing: "làm tăng nguy cơ", incoming: "chịu nguy cơ tăng do", tone: "text-danger" },
+  REDUCES_RISK_OF: { outgoing: "giúp giảm nguy cơ", incoming: "được giảm nguy cơ nhờ", tone: "text-success" },
+  ADDRESSES: { outgoing: "giúp cải thiện", incoming: "được cải thiện nhờ", tone: "text-success" },
+  DIAGNOSES: { outgoing: "dùng để chẩn đoán", incoming: "được chẩn đoán bằng", tone: "text-info" },
+  SHOULD_TEST_WITH: { outgoing: "nên xét nghiệm bằng", incoming: "là lý do nên làm", tone: "text-info" },
 };
 
 const NODE_W = 200;

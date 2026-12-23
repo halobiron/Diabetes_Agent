@@ -104,11 +104,9 @@ def _cy(value):
     """Cypher literal for a str / int / None / list of str."""
     if value is None:
         return "null"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (int, float)):
+    if isinstance(value, int):
         return str(value)
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list):
         return "[" + ", ".join(_cy(item) for item in value) + "]"
     text = " ".join(str(value).splitlines())
     text = text.replace("\\", "\\\\").replace("'", "\\'")
@@ -157,9 +155,15 @@ def to_cypher(kb):
 
     out += ["", "// --- Evidence passages, each linked to its source ---"]
     for item in kb["evidence"]:
+        # Machine translation of a foreign passage, used only to search (tools/translation.py).
+        translation = ""
+        if item.get("text_vi"):
+            translation = (
+                f"e.section_vi = {_cy(item['section_vi'])}, e.text_vi = {_cy(item['text_vi'])}, "
+            )
         out.append(
             f"MERGE (e:Evidence {{id: {_cy(item['id'])}}}) SET e.text = {_cy(item['text'])}, "
-            f"e.section = {_cy(item.get('section'))}, e.kb_version = {version} "
+            f"e.section = {_cy(item.get('section'))}, {translation}e.kb_version = {version} "
             f"WITH e MATCH (s:Source {{id: {_cy(item['source'])}}}) "
             f"MERGE (e)-[f:FROM]->(s) SET f.kb_version = {version};"
         )
@@ -210,8 +214,8 @@ class KnowledgeGraph:
                 f"FOR (n:{label}) REQUIRE n.id IS UNIQUE"
             )
 
-    def load(self, kb, prune=True):
-        """Idempotent upsert of collected knowledge; prune removes items from older versions."""
+    def load(self, kb):
+        """Idempotent upsert of collected knowledge; items that are not in `kb` are removed."""
         validate_kb(kb)
         self.ensure_schema()
         version = kb["version"]
@@ -234,7 +238,8 @@ class KnowledgeGraph:
             )
         self._run(
             "UNWIND $rows AS row MERGE (e:Evidence {id: row.id}) "
-            "SET e.text = row.text, e.section = row.section, e.kb_version = $version "
+            "SET e.text = row.text, e.section = row.section, e.section_vi = row.section_vi, "
+            "e.text_vi = row.text_vi, e.kb_version = $version "
             "WITH e, row MATCH (s:Source {id: row.source}) MERGE (e)-[f:FROM]->(s) SET f.kb_version = $version",
             rows=kb["evidence"],
             version=version,
@@ -250,15 +255,18 @@ class KnowledgeGraph:
                 version=version,
             )
 
-        if prune:
-            self.prune(version)
+        self.prune(kb)
 
-    def prune(self, version):
-        self._run("MATCH ()-[r]->() WHERE r.kb_version <> $v DELETE r", v=version)
+    def prune(self, kb):
+        """Delete by id: versions are dates, so a second load on the same day keeps its version."""
         self._run(
-            "MATCH (n) WHERE (n:Entity OR n:Evidence OR n:Source) AND n.kb_version <> $v "
+            "MATCH (a:Entity)-[r]->(b:Entity) WHERE NOT [a.id, type(r), b.id] IN $keep DELETE r",
+            keep=[[r["from"], r["type"], r["to"]] for r in kb["relations"]],
+        )
+        self._run(
+            "MATCH (n) WHERE (n:Entity OR n:Evidence OR n:Source) AND NOT n.id IN $keep "
             "DETACH DELETE n",
-            v=version,
+            keep=[item["id"] for k in ("sources", "entities", "evidence") for item in kb[k]],
         )
 
     def stats(self):
@@ -274,6 +282,7 @@ class KnowledgeGraph:
         return self._run(
             "MATCH (e:Evidence)-[:FROM]->(s:Source) "
             "RETURN e.id AS evidence_id, e.text AS text, e.section AS section, "
+            "e.text_vi AS text_vi, e.section_vi AS section_vi, "
             "s.id AS source_id, s.title AS source_title, s.publisher AS publisher, "
             "s.year AS year, s.url AS url, s.lang AS lang ORDER BY evidence_id"
         )
@@ -288,7 +297,7 @@ class KnowledgeGraph:
             "RETURN collect(n { .id, .name, .description, .key, .aliases, "
             "label: [l IN labels(n) WHERE l IN $labels][0] }) AS entities } "
             "CALL () { MATCH (e:Evidence)-[:FROM]->(s:Source) WITH e, s ORDER BY e.id "
-            "RETURN collect(e { .id, .text, .section, source: s.id }) AS evidence } "
+            "RETURN collect(e { .id, .text, .section, .text_vi, .section_vi, source: s.id }) AS evidence } "
             "CALL () { MATCH (a:Entity)-[r]->(b:Entity) WHERE type(r) IN $relation_types "
             "WITH a, r, b ORDER BY a.id, type(r), b.id "
             "RETURN collect({`from`: a.id, `to`: b.id, type: type(r), "
@@ -305,13 +314,6 @@ class KnowledgeGraph:
             )
         row["version"] = versions[0]
         return validate_kb(row)
-
-    def risk_factor_names(self):
-        """Risk-factor key -> display name, e.g. {"BMI": "Overweight or obesity"}."""
-        rows = self._run(
-            "MATCH (f:RiskFactor) WHERE f.key IS NOT NULL RETURN f.key AS key, f.name AS name"
-        )
-        return {row["key"]: row["name"] for row in rows}
 
     def kb_version(self):
         rows = self._run("MATCH (s:Source) RETURN s.kb_version AS version LIMIT 1")
@@ -359,7 +361,7 @@ class KnowledgeGraph:
         """Every risk factor with the words people use for it (name + `aliases`), keyed by id.
 
         Synonyms are KB data, not code, so they are versioned and reviewed with the knowledge.
-        Factors without a model `key` (e.g. family history) are included too.
+        Factors without a model `key` are included too.
         """
         rows = self._run(
             "MATCH (f:RiskFactor) RETURN f.id AS id, f.key AS key, f.name AS name, "
@@ -374,11 +376,8 @@ class KnowledgeGraph:
             "AND type(r) IN ['ADDRESSES', 'SHOULD_TEST_WITH'] "
             "UNWIND r.evidence_ids AS evidence_id "
             "MATCH (e:Evidence {id: evidence_id})-[:FROM]->(s:Source) "
-            "RETURN f.id AS risk_factor, f.key AS factor_key, x.id AS support_id, x.name AS support_name, "
-            "labels(x) AS support_labels, type(r) AS relation, e.id AS evidence_id, "
-            "e.text AS evidence, s.id AS source_id, s.title AS source_title, s.url AS url, "
-            "s.lang AS lang "
-            "ORDER BY risk_factor, support_name LIMIT $limit",
+            "RETURN f.key AS factor_key, x.name AS support_name, e.id AS evidence_id, s.url AS url "
+            "ORDER BY f.id, support_name LIMIT $limit",
             values=list(values),
             limit=limit,
         )
@@ -398,9 +397,8 @@ class KnowledgeGraph:
             "MATCH (f)-[r:INCREASES_RISK_OF]->(c:Entity) "
             "UNWIND r.evidence_ids AS evidence_id "
             "MATCH (e:Evidence {id: evidence_id}) "
-            "RETURN f.id AS factor_id, f.name AS factor_name, c.id AS condition_id, "
-            "c.name AS condition_name, e.id AS evidence_id "
-            "ORDER BY factor_id, condition_id, evidence_id LIMIT $limit",
+            "RETURN f.name AS factor_name, c.name AS condition_name, e.id AS evidence_id "
+            "ORDER BY f.id, c.id, evidence_id LIMIT $limit",
             ids=list(factor_ids),
             limit=limit,
         )

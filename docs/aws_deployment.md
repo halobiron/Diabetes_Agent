@@ -35,6 +35,14 @@ If the model artifact is not present, the service starts with the local demo CSV
 For the portfolio deployment, include the locally trained artifact in the image before pushing
 to ECR.
 
+## Startup Time
+
+App Runner has no GPU, so the API builds its search index on CPU at every start: 2,306 vectors at
+77 ms each on a 10-thread development CPU, about 3 minutes, and longer on the default 2 vCPU. The
+index is built in the background: `/health` answers 200 at once with `"status": "starting"`, so
+the health check passes, but patient and chat requests cannot be answered until it says `"ok"`.
+Wait for `"ok"` before a demo.
+
 ## API Checks
 
 ```bash
@@ -42,7 +50,7 @@ curl -s https://<service-url>/health
 curl -s https://<service-url>/v1/predict/summary \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"age":52,"height_cm":170,"weight_kg":88,"bp":142,"glucose":160}'
+  -d '{"age":52,"height_cm":170,"weight_kg":88,"bp":142}'
 ```
 
 ## Web Check

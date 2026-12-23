@@ -103,7 +103,9 @@ def test_evidence_trail_links_drivers_to_their_own_passages_only():
 def test_blood_pressure_scenario_promises_only_what_the_model_gives(model, simulator, bp):
     """Really reaching the promised value must give the promised estimate."""
     patient = prepare(model, bp=bp)
-    entry = next(e for e in simulator.scenarios(patient)["scenarios"] if e["key"] == "blood_pressure")
+    entry = next(
+        e for e in simulator.scenarios(patient)["scenarios"] if e["key"] == "blood_pressure"
+    )
     assert "130 mmHg" in entry["label"]
     reached = prepare(model, bp=129)
     assert entry["probability_after"] == pytest.approx(

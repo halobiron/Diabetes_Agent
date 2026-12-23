@@ -12,8 +12,6 @@ from agents.dialogue import (
     retrieval_outcome,
 )
 from agents.retriever import evidence_status
-from memory.profiles import generate_patient_id
-from rl.environment import TERMINAL_ACTIONS
 from rl.state_tracker import StateTracker
 from tools.explainability import evidence_trail
 from tools.patient_guidance import build_followup, measurement_scales
@@ -105,12 +103,14 @@ class Orchestrator:
         explanation_agent,
         recommendation_agent,
         memory_agent,
-        feature_explainer=None,
-        retrieval_agent=None,
-        safety_guard=None,
+        *,
+        feature_explainer,
+        retrieval_agent,
+        safety_guard,
+        what_if,
         support_policy=None,
-        what_if=None,
     ):
+        """`support_policy` is optional: without its artifact the advice has no next step."""
         self.model = model
         self.explainer = explanation_agent
         self.recommender = recommendation_agent
@@ -127,22 +127,18 @@ class Orchestrator:
 
     def _versions(self):
         """Version label of each traced component, so every step says what produced it."""
-        model_version = getattr(self.model, "model_version", None)
-        policy_version = None
-        if self.support_policy is not None:
-            policy_version = getattr(self.support_policy, "metadata", {}).get("version")
-        retriever_version = getattr(self.retriever, "kb_source", None)
+        policy = self.support_policy
         return {
             "default": AGENT_VERSION,
-            "risk_model": model_version,
-            "feature_explainer": model_version,
-            "retriever": retriever_version,
-            "support_policy": policy_version,
+            "risk_model": self.model.model_version,
+            "feature_explainer": self.model.model_version,
+            "retriever": self.retriever.kb_source,
+            "support_policy": policy.metadata["version"] if policy else None,
         }
 
     def run(self, patient_data, request_id=None):
         log = RunLog(request_id, self._versions())
-        patient_id = patient_data.get("patient_id") or getattr(self.memory, "new_patient_id", generate_patient_id)()
+        patient_id = patient_data.get("patient_id") or self.memory.new_patient_id()
         assessment_id = f"assessment-{uuid4()}"
         diagnosis = self.diagnosis_agent.diagnose({**patient_data, "patient_id": patient_id}, log)
         prob, patient = diagnosis["probability"], diagnosis["patient"]
@@ -166,16 +162,15 @@ class Orchestrator:
             ),
             on_failure="không đọc được lịch sử của mã hồ sơ",
         )
-        retrieved_context = self._retrieve(patient, risk, feature_explanation, log)
+        retrieved_context = self.advisor_agent.retrieve(patient, risk, feature_explanation, log)
 
         status, safety, recommendation = self._advise(
-            patient, prob, risk, retrieved_context, memory_context, feature_explanation, log
+            patient, risk, retrieved_context, memory_context, feature_explanation, log
         )
         # Components that disagree talk first; a proposal such as "search wider" is acted on here.
         retrieved_context, status, safety, recommendation, dialogue, searched_wider = (
             self._negotiate(
                 patient,
-                prob,
                 risk,
                 feature_explanation,
                 memory_context,
@@ -189,7 +184,6 @@ class Orchestrator:
                 "support_policy",
                 lambda: self._choose_next_step(
                     patient,
-                    prob,
                     risk,
                     feature_explanation,
                     memory_context,
@@ -204,7 +198,7 @@ class Orchestrator:
                 ),
                 on_failure="giữ kết quả trước khi chạy policy",
             )
-        override = self._stamp(self._override_messages(policy), log)
+        override = self._stamp(override_exchange(policy), log)
 
         what_if, unknown_input = log.guard(
             "what_if",
@@ -276,16 +270,7 @@ class Orchestrator:
         """Record where in the step trace each message was posted (`after_step` = steps so far)."""
         return [{**message, "after_step": len(log.steps)} for message in messages]
 
-    @staticmethod
-    def _override_messages(policy):
-        """Dialogue for a policy overridden by the rules; never affects the result."""
-        try:
-            return override_exchange(policy)
-        except Exception as exc:
-            logger.warning("dialogue failed: %s", exc)
-            return []
-
-    def _negotiate(self, patient, prob, risk, feature_explanation, memory_context, current, log):
+    def _negotiate(self, patient, risk, feature_explanation, memory_context, current, log):
         """Let components that disagree exchange messages, and act on what they propose.
 
         The safety guard challenges whatever its conflict rules contradict. The one proposal
@@ -295,19 +280,12 @@ class Orchestrator:
         updated state, the messages so far, and whether a wider search was run.
         """
         retrieved_context, status, safety, recommendation = current
-        try:
-            messages = self._stamp(
-                conflict_exchanges(safety, retriever_available=self.retriever is not None), log
-            )
-        except Exception as exc:  # the dialogue is a record; losing it must not lose the result
-            logger.warning("dialogue failed: %s", exc)
-            return retrieved_context, status, safety, recommendation, [], False
-
+        messages = self._stamp(conflict_exchanges(safety), log)
         searched_wider = RETRIEVE_MORE in requested_actions(messages)
         if searched_wider:
             rule = next(m["rule"] for m in messages if m.get("action") == RETRIEVE_MORE)
             degraded_before = len(log.degraded)
-            retrieved_context = self._retrieve(
+            retrieved_context = self.advisor_agent.retrieve(
                 patient,
                 risk,
                 feature_explanation,
@@ -317,7 +295,7 @@ class Orchestrator:
             )
             search_failed = len(log.degraded) > degraded_before
             status, safety, recommendation = self._advise(
-                patient, prob, risk, retrieved_context, memory_context, feature_explanation, log
+                patient, risk, retrieved_context, memory_context, feature_explanation, log
             )
             outcome = retrieval_outcome(
                 len(retrieved_context), EVIDENCE_LABELS[status], rule, failed=search_failed
@@ -331,27 +309,19 @@ class Orchestrator:
         They must not distract from a dangerous measurement or a failed safety check. A high
         estimate alone is different: what would lower it is exactly what that person needs.
         """
-        if self.what_if is None or (
-            safety["escalation"] != "routine_followup" and not only_predicted(safety)
-        ):
+        if safety["escalation"] != "routine_followup" and not only_predicted(safety):
             return None, None
         result = self.what_if.scenarios(patient)
-        cite = self.retriever.citation if self.retriever is not None else lambda _id: None
         for entry in (*result["scenarios"], result["combined"]):
             if entry is not None:
-                entry["evidence"] = list(filter(None, map(cite, entry.pop("evidence_ids"))))
+                entry["evidence"] = list(
+                    filter(None, map(self.retriever.citation, entry.pop("evidence_ids")))
+                )
         return result, self.what_if.most_informative_unknown(patient)
-
-    def _retrieve(self, patient, risk, feature_explanation, log, broaden=False, previous=()):
-        """Evidence search; if it fails, keep the `previous` passages instead of losing them."""
-        return self.advisor_agent.retrieve(
-            patient, risk, feature_explanation, log, broaden=broaden, previous=previous
-        )
 
     def _advise(
         self,
         patient,
-        prob,
         risk,
         retrieved_context,
         memory_context,
@@ -360,31 +330,19 @@ class Orchestrator:
     ):
         """Safety rules then recommendation for the current evidence (rules never see the policy)."""
         status = evidence_status(retrieved_context)
-        if self.safety_guard is None:
-            safety = {
-                "alerts": [],
-                "rules": [],
-                "conflicts": [],
-                "effective_risk": risk,
-                "escalation": "routine_followup",
-                "confidence_score": 1.0,
-                "confidence_label": "High",
-                "disclaimers": [],
-            }
-        else:
-            # A failed rule check must not read as "all clear": fail toward clinician review.
-            safety = log.guard(
-                "safety_guard",
-                lambda: self.safety_guard.assess(patient, prob, risk, evidence_status=status),
-                None,
-                detail=lambda value: (
-                    f"{len(value['rules'])} luật kích hoạt, hướng xử trí: "
-                    f"{ESCALATION_LABELS[value['escalation']]}"
-                ),
-                on_failure="chỉ xét ngưỡng số đo, chuyển hướng sang bác sĩ đánh giá",
-            )
-            if safety is None:
-                safety = self._unchecked_safety(patient, risk)
+        # A failed rule check must not read as "all clear": fail toward clinician review.
+        safety = log.guard(
+            "safety_guard",
+            lambda: self.safety_guard.assess(patient, risk, evidence_status=status),
+            None,
+            detail=lambda value: (
+                f"{len(value['rules'])} luật kích hoạt, hướng xử trí: "
+                f"{ESCALATION_LABELS[value['escalation']]}"
+            ),
+            on_failure="chỉ xét ngưỡng số đo, chuyển hướng sang bác sĩ đánh giá",
+        )
+        if safety is None:
+            safety = self._unchecked_safety(patient, risk)
         recommendation = self.advisor_agent.recommend(
             patient, safety, retrieved_context, memory_context, feature_explanation, log
         )
@@ -408,13 +366,12 @@ class Orchestrator:
     def _choose_next_step(
         self,
         patient,
-        prob,
         risk,
         feature_explanation,
         memory_context,
         current,
         log,
-        retrieved_more=False,
+        retrieved_more,
     ):
         """Let the support policy pick the next step; only evidence retrieval is acted on here.
 
@@ -425,41 +382,25 @@ class Orchestrator:
         steps = []
         tracker = StateTracker(risk, retrieved_more=retrieved_more)
         for _ in range(MAX_POLICY_STEPS):
-            state = tracker.update(safety, status)
+            state = tracker.update(status)
             decision = self.support_policy.decide(state)
             action = decision["action"]
             step = {"action": action, "state": list(state), "source": decision["source"]}
             steps.append(step)
             tracker.record(action)
-            if action == "retrieve_more_evidence" and self.retriever is not None:
-                retrieved_context = self._retrieve(
-                    patient,
-                    risk,
-                    feature_explanation,
-                    log,
-                    broaden=True,
-                    previous=retrieved_context,
-                )
-                status, safety, recommendation = self._advise(
-                    patient,
-                    prob,
-                    risk,
-                    retrieved_context,
-                    memory_context,
-                    feature_explanation,
-                    log,
-                )
-                step["evidence_status_after"] = status
-                continue
-            break
+            if action != RETRIEVE_MORE:
+                break
+            retrieved_context = self.advisor_agent.retrieve(
+                patient, risk, feature_explanation, log, broaden=True, previous=retrieved_context
+            )
+            status, safety, recommendation = self._advise(
+                patient, risk, retrieved_context, memory_context, feature_explanation, log
+            )
+            step["evidence_status_after"] = status
 
-        next_step = steps[-1]["action"]
-        if next_step == "retrieve_more_evidence":  # no retriever configured
-            next_step = "recommend_followup"
+        next_step = action  # a second search is not a valid action, so this one is final
         overridden = (
-            next_step in TERMINAL_ACTIONS
-            and next_step != "escalate_to_clinician"
-            and safety["escalation"] != "routine_followup"
+            next_step != "escalate_to_clinician" and safety["escalation"] != "routine_followup"
         )
         if overridden:
             next_step = "escalate_to_clinician"
@@ -469,7 +410,7 @@ class Orchestrator:
             "steps": steps,
             "state_tracker": tracker.snapshot(),
             "q_values": decision["q_values"],
-            "version": self.support_policy.metadata.get("version"),
-            "feedback": self.support_policy.metadata.get("feedback", "simulated"),
+            "version": self.support_policy.metadata["version"],
+            "feedback": self.support_policy.metadata["feedback"],
         }
         return retrieved_context, status, safety, recommendation, policy

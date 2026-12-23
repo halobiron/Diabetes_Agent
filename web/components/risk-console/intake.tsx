@@ -2,13 +2,14 @@
 
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Loader2, Pencil, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { PatientInput } from "@/types/healthcare";
 import { bodyInputError, hasNoSymptoms, validBmi } from "@/lib/profile-form";
 import { symptomInputError, SYMPTOM_QUESTIONS } from "@/lib/symptoms";
 
 import { Avatar, CAST, Say, type CastId, type Mood } from "./agents";
+import { FamilyHistoryQuestion, familySummary } from "./family-history";
 import { ChipGroup, HABITS, HISTORY, type GroupItem } from "./grouped-choices";
 import { SliderField, Toggle } from "./form-controls";
 import { Choice, Stepper } from "./inputs";
@@ -30,7 +31,7 @@ type Props = {
 };
 
 type Reaction = { mood: Mood; text: string };
-type Ctx = { form: PatientInput; set: PatientFieldChange; answer: (reaction?: Reaction | null) => void };
+type Ctx = { form: PatientInput; set: PatientFieldChange; answer: (reaction: Reaction | null) => void };
 
 type Step = {
   id: string;
@@ -38,6 +39,8 @@ type Step = {
   ask: string;
   body: (c: Ctx) => ReactNode;
   summary: (f: PatientInput) => string;
+  /** Dòng thứ hai trong phần xem lại, khi một bước hỏi hai việc khác nhau. */
+  secondSummary?: { label: string; text: (f: PatientInput) => string };
   label: string;
 };
 
@@ -108,29 +111,41 @@ const STEPS: Step[] = [
     id: "history",
     cast: "luat",
     label: "Tiền sử bệnh",
-    ask: "Mình là Chú Luật, phụ trách an toàn. Bạn có điều nào sau đây không? Chọn hết những điều đúng với bạn.",
+    ask: "Mình là Chú Luật, phụ trách an toàn. Bạn có điều nào sau đây không? Chọn hết những điều đúng với bạn. Bên dưới mình hỏi thêm một câu về gia đình.",
     summary: (f) => groupSummary(f, HISTORY, "Không có điều nào"),
+    secondSummary: { label: "Tiền sử gia đình", text: (f) => familySummary(f.family_history) },
     body: ({ form, set, answer }) => (
-      <ChipGroup
-        items={HISTORY}
-        form={form}
-        set={set}
-        noneLabel="Không có điều nào"
-        onChange={(next) => {
-          const any = HISTORY.some((i) => next[i.key] === true);
-          const none = HISTORY.every((i) => next[i.key] === false);
-          const unknown = HISTORY.every((i) => next[i.key] === null);
-          answer(
-            any
-              ? { mood: "worried", text: "Cảm ơn bạn đã chia sẻ, mình ghi lại cẩn thận." }
-              : none
-                ? { mood: "happy", text: "Tốt quá, mình ghi nhận rồi!" }
-                : unknown
-                  ? { mood: "think", text: "Chưa rõ cũng không sao, mình sẽ hỏi lại nếu cần." }
-                  : null,
-          );
-        }}
-      />
+      <div className="space-y-6">
+        <ChipGroup
+          items={HISTORY}
+          form={form}
+          set={set}
+          noneLabel="Không có điều nào"
+          onChange={(next) => {
+            const any = HISTORY.some((i) => next[i.key] === true);
+            const none = HISTORY.every((i) => next[i.key] === false);
+            const unknown = HISTORY.every((i) => next[i.key] === null);
+            answer(
+              any
+                ? { mood: "worried", text: "Cảm ơn bạn đã chia sẻ, mình ghi lại cẩn thận." }
+                : none
+                  ? { mood: "happy", text: "Tốt quá, mình ghi nhận rồi!" }
+                  : unknown
+                    ? { mood: "think", text: "Chưa rõ cũng không sao, mình sẽ hỏi lại nếu cần." }
+                    : null,
+            );
+          }}
+        />
+        <div className="border-t border-borderSoft pt-5">
+          <FamilyHistoryQuestion
+            value={form.family_history}
+            onChange={(value) => {
+              set("family_history", value);
+              answer(value ? { mood: "think", text: "Cảm ơn bạn, thông tin này giúp ước tính sát hơn." } : null);
+            }}
+          />
+        </div>
+      </div>
     ),
   },
   {
@@ -224,12 +239,8 @@ export function Intake({ form, isPending, error, hasResult, onSubmit, onFieldCha
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [fromSummary, setFromSummary] = useState(hasResult && initialIndex >= 0);
   const [showBodyError, setShowBodyError] = useState(false);
-  const timer = useRef<number | null>(null);
-
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
 
   function go(next: number) {
-    if (timer.current) window.clearTimeout(timer.current);
     setReaction(null);
     setIndex(Math.max(0, Math.min(SUMMARY_INDEX, next)));
   }
@@ -250,13 +261,7 @@ export function Intake({ form, isPending, error, hasResult, onSubmit, onFieldCha
   const symptomError = bodyError ?? symptomInputError(form);
   const step = onSummary ? null : STEPS[index];
 
-  function answer(r?: Reaction | null) {
-    if (!step) return;
-    if (timer.current) window.clearTimeout(timer.current);
-    setReaction(r ?? null);
-  }
-
-  const ctx: Ctx = { form, set: onFieldChange, answer };
+  const ctx: Ctx = { form, set: onFieldChange, answer: setReaction };
   const progress = Math.round((Math.min(index, STEPS.length) / STEPS.length) * 100);
   const bmi = step?.id === "body" ? validBmi(form) : null;
   const shown = reaction ?? (bmi == null ? null : bmiReaction(bmi));
@@ -314,17 +319,20 @@ export function Intake({ form, isPending, error, hasResult, onSubmit, onFieldCha
           <Say id="tiep" mood={isPending ? "think" : "happy"} size={96} text="Xong rồi! Bạn xem lại hồ sơ nhé. Cả đội sẵn sàng xem giúp bạn." />
           <p className="mt-5 break-words text-sm text-muted">{form.patient_id?.trim() ? `Mã hồ sơ: ${form.patient_id.trim()}` : "Một mã hồ sơ mới sẽ được tạo khi phân tích. Lưu lại mã trong phần Lịch sử để dùng cho lần sau."}</p>
           <ul className="mt-6 divide-y divide-borderSoft rounded-3xl border-2 border-borderSoft bg-panel px-5 shadow-console">
-            {STEPS.map((s, i) => (
-              <li key={s.id} className="flex items-center gap-3 py-3">
+            {STEPS.flatMap((s, i) => [
+              { s, i, label: s.label, text: s.summary(form) },
+              ...(s.secondSummary ? [{ s, i, label: s.secondSummary.label, text: s.secondSummary.text(form) }] : []),
+            ]).map(({ s, i, label, text }) => (
+              <li key={label} className="flex items-center gap-3 py-3">
                 <Avatar id={s.cast} size={32} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm text-muted">{s.label}</div>
-                  <div className="break-words text-base font-semibold">{s.summary(form)}</div>
+                  <div className="text-sm text-muted">{label}</div>
+                  <div className="break-words text-base font-semibold">{text}</div>
                 </div>
                 <button
                   type="button"
                   className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-info hover:bg-infoSoft"
-                  aria-label={`Sửa: ${s.label}`}
+                  aria-label={`Sửa: ${label}`}
                   onClick={() => { setFromSummary(true); go(i); }}
                 >
                   <Pencil aria-hidden="true" className="h-3.5 w-3.5" /> Sửa

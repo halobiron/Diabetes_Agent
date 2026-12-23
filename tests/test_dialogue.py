@@ -52,11 +52,6 @@ def test_retriever_proposal_carries_an_action():
     assert requested_actions(messages) == [RETRIEVE_MORE]
 
 
-def test_retriever_is_not_challenged_when_there_is_none():
-    safety = {"conflicts": [conflict("CF-ESCALATION-NO-EVIDENCE")]}
-    assert conflict_exchanges(safety, retriever_available=False) == []
-
-
 def test_policy_override_is_challenged_and_accepted():
     policy = {"steps": [{"action": "recommend_routine"}], "overridden_by_rules": True}
     messages = override_exchange(policy)

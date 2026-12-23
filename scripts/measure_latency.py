@@ -112,7 +112,7 @@ def main():
     result = {
         "kb_source": kb_source,
         "repeats_per_input": args.repeats,
-        "note": "In-process TestClient on one machine, CPU inference, no network; not a load test.",
+        "note": "In-process TestClient on one machine, no LLM, no network; not a load test.",
         "predict_cold_start_ms": predict_cold,
         "predict_warm": summary(all_predict),
         "predict_warm_by_profile": {name: summary(v) for name, v in predict_wall.items()},

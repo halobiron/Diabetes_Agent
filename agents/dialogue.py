@@ -39,17 +39,15 @@ def _message(sender, receiver, performative, content, rule=None, action=None):
     }
 
 
-def conflict_exchanges(safety, retriever_available=True):
+def conflict_exchanges(safety):
     """Create a challenge and its fixed reply for each recognised conflict rule."""
     messages = []
-    for conflict in safety.get("conflicts", []):
+    for conflict in safety["conflicts"]:
         rule = conflict["code"]
         reply = CONFLICT_REPLIES.get(rule)
         if reply is None:
             continue
         target, performative, content = reply
-        if target == "retriever" and not retriever_available:
-            continue
         action = RETRIEVE_MORE if target == "retriever" else None
         messages.extend(
             [

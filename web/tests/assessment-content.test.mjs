@@ -22,15 +22,12 @@ test("structured passages take precedence over shortened fallback prose", () => 
   assert.deepEqual(result.actions, ["Theo dõi."]);
 });
 
-test("legacy fallback retains sources, evidence and limitations", () => {
+test("the remark after the quoted passages is kept as the evidence note", () => {
   const result = assessmentContent({
     recommendation: "Theo dõi. Bằng chứng hướng dẫn: Đoạn một [1] Đoạn hai [2] Bằng chứng còn hạn chế.\n\nNguồn tham khảo:\n[1] Nguồn A - https://example.com/a\n[2] Nguồn B",
-    retrieved_context: [],
+    retrieved_context: citations,
   });
-  assert.deepEqual(result.evidence.map(({ n, citation }) => [n, citation.text, citation.source_title, citation.url]), [
-    [1, "Đoạn một", "Nguồn A", "https://example.com/a"],
-    [2, "Đoạn hai", "Nguồn B", undefined],
-  ]);
+  assert.deepEqual(result.actions, ["Theo dõi."]);
   assert.equal(result.note, "Bằng chứng còn hạn chế.");
 });
 

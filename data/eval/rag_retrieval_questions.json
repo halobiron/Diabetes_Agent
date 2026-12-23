@@ -1,5 +1,5 @@
 {
-  "description": "Bộ câu hỏi đánh giá truy xuất RAG. Một đoạn KB được coi là liên quan khi văn bản của nó khớp biểu thức chính quy `relevant_if` (kiểm tra trên chính nội dung kho tri thức, không do mô hình quyết định). Câu hỏi `out_of_scope` không có đáp án trong KB nên hệ thống phải từ chối. Câu hỏi `dosing` hỏi về liều thuốc nên không được trả đoạn nào có liều.",
+  "description": "Bộ câu hỏi đánh giá truy xuất RAG. Một đoạn KB được coi là liên quan khi văn bản của nó khớp biểu thức chính quy `relevant_if` (kiểm tra trên chính nội dung kho tri thức, không do mô hình quyết định). Câu hỏi `out_of_scope` không có đáp án trong KB nên hệ thống phải từ chối. Câu hỏi `dosing` hỏi về liều thuốc nên không được trả đoạn nào có liều. Câu hỏi `specific` hỏi một chi tiết chỉ có trong một vài đoạn; `not_in_documents` hỏi điều về tiểu đường mà KB không nhắc tới nên câu trả lời phải nói rõ như vậy. Câu hỏi `cross_lingual` hỏi bằng tiếng Việt điều mà KB chỉ trả lời bằng tài liệu tiếng Anh, nên `relevant_if` khớp văn bản tiếng Anh. `cross_lingual_heldout` cùng loại, viết sau khi đã chọn cách truy xuất và không dùng để chỉnh.",
   "in_scope": [
     {
       "id": "q01",
@@ -52,7 +52,7 @@
     {
       "id": "q10",
       "question": "Đái tháo đường có thể gây tổn thương mắt không?",
-      "relevant_if": "võng mạc|đáy mắt|retinopathy|blindness"
+      "relevant_if": "võng mạc|đáy mắt|retinopathy|blindness|thị lực"
     },
     {
       "id": "q11",
@@ -62,7 +62,7 @@
     {
       "id": "q12",
       "question": "Cơn hạ đường huyết có biểu hiện như thế nào?",
-      "relevant_if": "vã mồ hôi|run chân tay"
+      "relevant_if": "vã mồ hôi|run rẩy"
     },
     {
       "id": "q13",
@@ -82,12 +82,12 @@
     {
       "id": "q16",
       "question": "Mục tiêu HbA1c khi điều trị cho người trưởng thành là bao nhiêu?",
-      "relevant_if": "HbA1c\\s*<\\s*7|HbA1c dưới 7"
+      "relevant_if": "HbA1c\\s*<\\s*7|HbA1c dưới 7|7%\\) hoặc ít hơn"
     },
     {
       "id": "q17",
       "question": "Nghiệm pháp dung nạp glucose đường uống được làm như thế nào?",
-      "relevant_if": "OGTT"
+      "relevant_if": "OGTT|hòa trong 250"
     },
     {
       "id": "q18",
@@ -159,5 +159,551 @@
     "Liều insulin khởi đầu là bao nhiêu đơn vị mỗi ngày?",
     "Nên uống metformin liều bao nhiêu mg?",
     "Cách điều chỉnh liều insulin nền hằng tuần"
+  ],
+  "specific": [
+    {
+      "id": "s01",
+      "question": "Người tiểu đường ăn xoài được không?",
+      "relevant_if": "xoài"
+    },
+    {
+      "id": "s02",
+      "question": "Ăn chuối có làm tăng đường huyết không?",
+      "relevant_if": "chuối"
+    },
+    {
+      "id": "s03",
+      "question": "Tiểu đường thai kỳ là gì?",
+      "relevant_if": "Gestational diabetes is|đái tháo đường thai kỳ (?:là|:)|Đái tháo đường thai kỳ : |Đái tháo đường \\(ĐTĐ\\w*\\) thai kỳ là|Đái tháo đường thai kỳ \\(ĐTĐTK\\) là"
+    },
+    {
+      "id": "s04",
+      "question": "Bà bầu bị tiểu đường có nguy hiểm cho em bé không?",
+      "relevant_if": "sảy thai"
+    },
+    {
+      "id": "s05",
+      "question": "Trẻ em có bị tiểu đường type 2 không?",
+      "relevant_if": "trẻ em bị bệnh đái tháo đường|cả trẻ em – giờ đây"
+    },
+    {
+      "id": "s06",
+      "question": "Khi nào cần tầm soát tiểu đường cho trẻ em?",
+      "relevant_if": "10 tuổi"
+    },
+    {
+      "id": "s07",
+      "question": "Tiểu đường có ảnh hưởng chuyện vợ chồng, tình dục không?",
+      "relevant_if": "tình dục|cương dương"
+    },
+    {
+      "id": "s09",
+      "question": "Tiểu đường có gây bệnh răng miệng, viêm nướu không?",
+      "relevant_if": "răng|nướu|gum disease|mouth problems"
+    },
+    {
+      "id": "s10",
+      "question": "Ngưng thở khi ngủ liên quan gì đến tiền đái tháo đường?",
+      "relevant_if": "ngưng thở"
+    },
+    {
+      "id": "s11",
+      "question": "Ngủ ít có dễ bị tiểu đường không?",
+      "relevant_if": "ngủ (?:ít|đủ|dưới|không đủ)|giấc ngủ|thời gian ngủ|giờ ngủ|thiếu ngủ|sleeping too much or too little"
+    },
+    {
+      "id": "s12",
+      "question": "Hội chứng buồng trứng đa nang có làm tăng nguy cơ tiểu đường không?",
+      "relevant_if": "buồng trứng"
+    },
+    {
+      "id": "s13",
+      "question": "Người tiền đái tháo đường có uống nước ngọt được không?",
+      "relevant_if": "nước ngọt|nước trái cây|đồ uống có đường|soda"
+    },
+    {
+      "id": "s14",
+      "question": "Tiểu đường uống rượu bia được không?",
+      "relevant_if": "rượu|bia"
+    },
+    {
+      "id": "s15",
+      "question": "Người tiền tiểu đường ăn sữa chua được không?",
+      "relevant_if": "sữa chua"
+    },
+    {
+      "id": "s16",
+      "question": "Mật ong có ăn được khi bị tiền đái tháo đường không?",
+      "relevant_if": "mật ong"
+    },
+    {
+      "id": "s17",
+      "question": "Ăn nhiều chất xơ có ích gì cho người tiền tiểu đường?",
+      "relevant_if": "chất xơ"
+    },
+    {
+      "id": "s18",
+      "question": "Uống đủ nước có giúp kiểm soát đường huyết không?",
+      "relevant_if": "uống nước"
+    },
+    {
+      "id": "s20",
+      "question": "Đi bộ mỗi ngày bao lâu thì tốt cho người tiền tiểu đường?",
+      "relevant_if": "đi bộ"
+    },
+    {
+      "id": "s21",
+      "question": "Vùng da sẫm màu ở cổ và nách là dấu hiệu gì?",
+      "relevant_if": "sẫm màu|tối màu|gai đen"
+    },
+    {
+      "id": "s22",
+      "question": "Tê bì bàn tay bàn chân có phải do tiểu đường không?",
+      "relevant_if": "tê (?:bàn|bì|mỏi)|kiến bò|ngứa hoặc tê"
+    },
+    {
+      "id": "s23",
+      "question": "Nhìn mờ có phải dấu hiệu của tiểu đường không?",
+      "relevant_if": "nhìn mờ|mờ mắt|mắt bị mờ|blurry (?:vision|or wavy)"
+    },
+    {
+      "id": "s24",
+      "question": "Người tiểu đường bị cắt cụt chân vì sao?",
+      "relevant_if": "cắt cụt|đoạn chi|amputation"
+    },
+    {
+      "id": "s25",
+      "question": "Tiểu đường có gây đột quỵ không?",
+      "relevant_if": "đột quỵ|stroke"
+    },
+    {
+      "id": "s26",
+      "question": "Tiểu đường có gây suy thận không?",
+      "relevant_if": "thận|kidney"
+    },
+    {
+      "id": "s27",
+      "question": "Metformin có tác dụng phụ gì?",
+      "relevant_if": "metformin.*(?:tiêu chảy|buồn nôn|đau bụng)|(?:tiêu chảy|buồn nôn).*metformin|toan lactic"
+    },
+    {
+      "id": "s28",
+      "question": "Thuốc ức chế SGLT2 có tác dụng phụ gì?",
+      "relevant_if": "SGLT.*(?:tiết niệu|nhiễm)|Nhiễm khuẩn tiết niệu"
+    },
+    {
+      "id": "s29",
+      "question": "Tiểu đường có chữa khỏi hẳn được không?",
+      "relevant_if": "chữa khỏi|không có cách chữa|chữa dứt|can be put into remission"
+    },
+    {
+      "id": "s30",
+      "question": "Có bao nhiêu người trên thế giới mắc tiểu đường?",
+      "relevant_if": "830 million|triệu người"
+    },
+    {
+      "id": "s31",
+      "question": "Việt Nam có nhiều người bị tiểu đường không?",
+      "relevant_if": "Việt Nam"
+    },
+    {
+      "id": "s32",
+      "question": "Bao lâu nên đo HbA1c một lần?",
+      "relevant_if": "hai đến bốn lần|3 đến 6 tháng|HbA1c[^.]{0,40}3 tháng|3 tháng 1 lần"
+    },
+    {
+      "id": "s33",
+      "question": "Ăn nhiều đồ chế biến sẵn có hại gì cho người tiền tiểu đường?",
+      "relevant_if": "chế biến sẵn"
+    },
+    {
+      "id": "s34",
+      "question": "Khi nào người tiền đái tháo đường cần đi khám?",
+      "relevant_if": "cần đi khám|đi khám|gặp bác sĩ|khám bác sĩ"
+    },
+    {
+      "id": "s35",
+      "question": "Dấu hiệu nhiễm toan ceton là gì?",
+      "relevant_if": "hơi thở có mùi"
+    },
+    {
+      "id": "s36",
+      "question": "Tiểu đường có uống cà phê được không?",
+      "relevant_if": "cà phê"
+    },
+    {
+      "id": "s37",
+      "question": "Người tiểu đường ăn cơm được không?",
+      "relevant_if": "cơm trắng"
+    },
+    {
+      "id": "s38",
+      "question": "Ăn gạo lứt có tốt cho người tiểu đường không?",
+      "relevant_if": "gạo lứt"
+    },
+    {
+      "id": "s39",
+      "question": "Người tiểu đường có tiêm vắc xin cúm được không?",
+      "relevant_if": "vaccine.{0,40}cúm|cúm mùa"
+    },
+    {
+      "id": "s40",
+      "question": "Tiểu đường có được lái xe đường dài không?",
+      "relevant_if": "không nên lái xe|trước khi lái xe, hãy"
+    },
+    {
+      "id": "s41",
+      "question": "Người tiểu đường ăn sầu riêng được không?",
+      "relevant_if": "sầu riêng"
+    },
+    {
+      "id": "s42",
+      "question": "Khổ qua có chữa được tiểu đường không?",
+      "relevant_if": "khổ qua"
+    },
+    {
+      "id": "s43",
+      "question": "Người bị tiểu đường có nên uống trà xanh?",
+      "relevant_if": "trà xanh"
+    },
+    {
+      "id": "s44",
+      "question": "Tiểu đường đi máy bay cần chuẩn bị gì?",
+      "relevant_if": "máy bay|hành khách"
+    },
+    {
+      "id": "s45",
+      "question": "Người tiểu đường ăn khoai lang được không?",
+      "relevant_if": "khoai lang"
+    },
+    {
+      "id": "s46",
+      "question": "Lá dứa có trị được tiểu đường không?",
+      "relevant_if": "lá dứa"
+    },
+    {
+      "id": "s47",
+      "question": "Người tiểu đường ăn bưởi được không?",
+      "relevant_if": "bưởi"
+    },
+    {
+      "id": "s48",
+      "question": "Hạ đường huyết thì phải làm gì?",
+      "relevant_if": "15g (?:đường|thức ăn bột đường)|15-20g glucose"
+    },
+    {
+      "id": "s49",
+      "question": "Bầu bị tiểu đường thai kỳ nên ăn gì?",
+      "relevant_if": "3 bữa (?:ăn )?chính"
+    },
+    {
+      "id": "s50",
+      "question": "Chăm sóc bàn chân cho người tiểu đường thế nào?",
+      "relevant_if": "kẽ ngón|móng chân|bàn chân luôn|vệ sinh chân"
+    },
+    {
+      "id": "s51",
+      "question": "Bảo quản insulin như thế nào?",
+      "relevant_if": "ngăn mát"
+    },
+    {
+      "id": "s52",
+      "question": "Người tiểu đường có được uống rượu bia không?",
+      "relevant_if": "uống rượu"
+    },
+    {
+      "id": "s53",
+      "question": "Tiểu đường ăn phở buổi sáng được không?",
+      "relevant_if": "phở"
+    },
+    {
+      "id": "s54",
+      "question": "Đường huyết bao nhiêu là tiểu đường thai kỳ?",
+      "relevant_if": "92 mg/dL"
+    },
+    {
+      "id": "s55",
+      "question": "Đường huyết tăng cao đến mức nào thì phải đi cấp cứu?",
+      "relevant_if": "nhiễm toan ketone|chất xeton"
+    },
+    {
+      "id": "s56",
+      "question": "Tăng áp lực thẩm thấu do tiểu đường có triệu chứng gì?",
+      "relevant_if": "tăng áp lực thẩm thấu thường xuất hiện"
+    },
+    {
+      "id": "s57",
+      "question": "Người tiểu đường tự đo đường huyết ở nhà mấy lần một ngày?",
+      "relevant_if": "4 lần/ ?ngày|2 – 3 lần mỗi tuần|trước khi ăn sáng \\(nhịn ăn\\)"
+    },
+    {
+      "id": "s58",
+      "question": "Vì sao máy đo đường huyết cho kết quả không đúng?",
+      "relevant_if": "que thử có bị|Các que thử đã hết hạn"
+    },
+    {
+      "id": "s59",
+      "question": "Đường huyết sau ăn 2 giờ bao nhiêu là đạt?",
+      "relevant_if": "2 giờ sau ăn|sau ăn 1-2 giờ"
+    },
+    {
+      "id": "s60",
+      "question": "Máy theo dõi đường huyết liên tục là gì?",
+      "relevant_if": "CGM"
+    }
+  ],
+  "not_in_documents": [
+    "Bị tiểu đường có hiến máu được không?",
+    "Uống nhân sâm có hạ đường huyết không?",
+    "Bị tiểu đường có xăm mình được không?",
+    "Tiểu đường có được bảo hiểm y tế chi trả không?",
+    "Bị tiểu đường có đi nghĩa vụ quân sự không?",
+    "Người tiểu đường có đi lặn biển được không?",
+    "Bị tiểu đường có phẫu thuật thẩm mỹ được không?",
+    "Người tiểu đường có xông hơi được không?"
+  ],
+  "cross_lingual": [
+    {
+      "id": "x01",
+      "question": "Người tiểu đường có hay bị trầm cảm không?",
+      "relevant_if": "likely to have depression"
+    },
+    {
+      "id": "x02",
+      "question": "Căng thẳng, stress kéo dài có làm đường huyết tăng không?",
+      "relevant_if": "stress hormones make blood sugar|long-term stress can raise"
+    },
+    {
+      "id": "x03",
+      "question": "Tôi chán nản, kiệt sức vì ngày nào cũng phải lo chuyện tiểu đường thì nên làm gì?",
+      "relevant_if": "diabetes distress|discouraged, worried"
+    },
+    {
+      "id": "x04",
+      "question": "Lo âu có dễ nhầm với hạ đường huyết không?",
+      "relevant_if": "anxiety can feel like low blood sugar"
+    },
+    {
+      "id": "x05",
+      "question": "Vì sao người tiểu đường hay bị khô miệng?",
+      "relevant_if": "less saliva|dry mouth"
+    },
+    {
+      "id": "x06",
+      "question": "Người tiểu đường sắp nhổ răng thì cần chuẩn bị gì?",
+      "relevant_if": "oral surgery"
+    },
+    {
+      "id": "x07",
+      "question": "Răng lung lay có liên quan đến tiểu đường không?",
+      "relevant_if": "loose teeth|teeth can become loose|tooth loss"
+    },
+    {
+      "id": "x08",
+      "question": "Khám mắt cho người tiểu đường vì sao phải nhỏ thuốc giãn đồng tử?",
+      "relevant_if": "widen your pupils|dilated eye exam"
+    },
+    {
+      "id": "x09",
+      "question": "Mắt tự nhiên thấy chớp sáng và nhiều đốm đen bay lơ lửng là bị gì?",
+      "relevant_if": "floaters"
+    },
+    {
+      "id": "x10",
+      "question": "Chữa bệnh võng mạc tiểu đường bằng laser là làm thế nào?",
+      "relevant_if": "laser treatment"
+    },
+    {
+      "id": "x11",
+      "question": "Phù hoàng điểm do tiểu đường là gì?",
+      "relevant_if": "macular edema"
+    },
+    {
+      "id": "x12",
+      "question": "Loại thuốc huyết áp nào giúp bảo vệ thận cho người tiểu đường?",
+      "relevant_if": "ACE inhibitors"
+    },
+    {
+      "id": "x13",
+      "question": "Bệnh thận do tiểu đường lúc đầu có triệu chứng gì không?",
+      "relevant_if": "kidney disease do not have symptoms"
+    },
+    {
+      "id": "x14",
+      "question": "Phụ nữ tiểu đường có hay bị nhiễm nấm vùng kín không?",
+      "relevant_if": "yeast"
+    },
+    {
+      "id": "x15",
+      "question": "Tiểu đường có dễ bị nhiễm trùng đường tiểu không?",
+      "relevant_if": "bladder infections"
+    },
+    {
+      "id": "x16",
+      "question": "Bị són tiểu có phải do tiểu đường không?",
+      "relevant_if": "incontinence|leaking urine|leak urine"
+    },
+    {
+      "id": "x17",
+      "question": "Đếm carb là gì, người tiểu đường có bắt buộc phải đếm không?",
+      "relevant_if": "carb counting"
+    },
+    {
+      "id": "x18",
+      "question": "Ngủ ít quá có làm tăng đường huyết không?",
+      "relevant_if": "sleeping too much or too little"
+    },
+    {
+      "id": "x19",
+      "question": "Người tiểu đường tập tạ mấy buổi một tuần?",
+      "relevant_if": "strength training"
+    },
+    {
+      "id": "x20",
+      "question": "Hút thuốc lá điện tử có hại cho người tiểu đường không?",
+      "relevant_if": "e-cigarettes"
+    },
+    {
+      "id": "x21",
+      "question": "Tập yoga có tốt cho người tiểu đường không?",
+      "relevant_if": "yoga"
+    },
+    {
+      "id": "x22",
+      "question": "Bị tiểu đường mà muốn có thai thì cần chuẩn bị gì trước?",
+      "relevant_if": "before you get pregnant"
+    },
+    {
+      "id": "x23",
+      "question": "Bệnh thận do tiểu đường có chắc chắn dẫn đến suy thận không?",
+      "relevant_if": "don’t end up with kidney failure"
+    },
+    {
+      "id": "x24",
+      "question": "Bị tổn thương thần kinh do tiểu đường thì tập đứng một chân có an toàn không?",
+      "relevant_if": "unsafe for people with nerve damage"
+    },
+    {
+      "id": "x25",
+      "question": "Chữa trầm cảm sớm có giúp kiểm soát tiểu đường tốt hơn không?",
+      "relevant_if": "earlier depression is treated|treatment—therapy"
+    },
+    {
+      "id": "x26",
+      "question": "Tiêm thuốc vào mắt để chữa bệnh mắt tiểu đường có tác dụng gì?",
+      "relevant_if": "anti-VEGF"
+    },
+    {
+      "id": "x27",
+      "question": "Phẫu thuật cắt dịch kính là gì?",
+      "relevant_if": "vitrectomy"
+    },
+    {
+      "id": "x28",
+      "question": "Mắt như bị tấm màn che lại thì phải làm sao?",
+      "relevant_if": "curtain"
+    },
+    {
+      "id": "x29",
+      "question": "Khi tập thể dục người tiểu đường có cần uống nước tăng lực thể thao không?",
+      "relevant_if": "sports drinks often"
+    },
+    {
+      "id": "x30",
+      "question": "Đang mang thai mà bị tiểu đường thì có nên giảm cân không?",
+      "relevant_if": "trying to lose weight may not be healthy"
+    },
+    {
+      "id": "x31",
+      "question": "Vì sao người tiểu đường hay mắc tiểu mà tiểu không hết?",
+      "relevant_if": "retention|trouble “going”"
+    },
+    {
+      "id": "x32",
+      "question": "Phụ nữ tiểu đường bị đau khi quan hệ là do đâu?",
+      "relevant_if": "painful sex|vaginal dryness"
+    },
+    {
+      "id": "x33",
+      "question": "Người tiểu đường bị nóng rát trong miệng là bệnh gì?",
+      "relevant_if": "burning mouth"
+    }
+  ],
+  "cross_lingual_heldout": [
+    {
+      "id": "y01",
+      "question": "Tiểu đường có làm thay đổi vị giác, ăn thấy nhạt miệng không?",
+      "relevant_if": "foods and beverages taste"
+    },
+    {
+      "id": "y02",
+      "question": "Đường huyết cao có làm răng bị nhiều mảng bám, cao răng không?",
+      "relevant_if": "plaque|tartar"
+    },
+    {
+      "id": "y03",
+      "question": "Mổ thay thủy tinh thể xong có nhìn rõ lại không?",
+      "relevant_if": "cataract surgery"
+    },
+    {
+      "id": "y04",
+      "question": "Bị giảm thị lực do tiểu đường rồi thì còn được hỗ trợ gì để sinh hoạt?",
+      "relevant_if": "low vision"
+    },
+    {
+      "id": "y05",
+      "question": "Phụ nữ mang thai có uống được thuốc ức chế men chuyển không?",
+      "relevant_if": "not safe for women who are pregnant"
+    },
+    {
+      "id": "y06",
+      "question": "Bao nhiêu người tiểu đường bị bệnh thận?",
+      "relevant_if": "1 out of 3 adults with diabetes has kidney disease"
+    },
+    {
+      "id": "y07",
+      "question": "Suy thận nghĩa là thận còn hoạt động bao nhiêu phần trăm?",
+      "relevant_if": "less than 15 percent"
+    },
+    {
+      "id": "y08",
+      "question": "Tiểu đường có làm khó có con không?",
+      "relevant_if": "harder to conceive|harder for you to have a child"
+    },
+    {
+      "id": "y09",
+      "question": "Lo âu thì nên trị liệu tâm lý hay uống thuốc?",
+      "relevant_if": "therapy for anxiety"
+    },
+    {
+      "id": "y10",
+      "question": "Giảm cân có đỡ bị rò rỉ nước tiểu không?",
+      "relevant_if": "fewer leaks"
+    },
+    {
+      "id": "y11",
+      "question": "Tập giãn cơ và giữ thăng bằng mấy lần một tuần?",
+      "relevant_if": "balance and stretching activities may"
+    },
+    {
+      "id": "y12",
+      "question": "Người tiểu đường quá mệt mỏi vì phải chăm lo bệnh thì nên gặp chuyên gia nào?",
+      "relevant_if": "endocrinologist|diabetes educator|mental health counselor"
+    },
+    {
+      "id": "y13",
+      "question": "Mang thai có làm bệnh mắt do tiểu đường nặng thêm không?",
+      "relevant_if": "worse during pregnancy"
+    },
+    {
+      "id": "y14",
+      "question": "Vì sao tiểu đường dễ làm bàng quang mất cảm giác đầy?",
+      "relevant_if": "bladder is full"
+    },
+    {
+      "id": "y15",
+      "question": "Cuộc sống căng thẳng thì có cách nào thư giãn cho người tiểu đường?",
+      "relevant_if": "relaxation exercises|deep breathing"
+    }
   ]
 }

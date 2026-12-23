@@ -3,7 +3,8 @@ import re
 
 import numpy as np
 
-from tools.chat_triage import triage
+from tools.accents import EVERYDAY_WORDS, WORD, AccentRestorer
+from tools.chat_triage import REPLIES, ChatTriage
 from tools.neo4j_kb import KnowledgeGraph, create_driver
 from tools.semantic_embeddings import SemanticEmbeddingModel
 from tools.vietnamese import RISK_LABELS
@@ -13,10 +14,10 @@ logger = logging.getLogger(__name__)
 # Thresholds are cosine scores of BAAI/bge-m3 and only mean something for that model. They come
 # from score distributions on data/eval (labelled set, independent held-out chat questions and
 # patient-profile queries), see docs/danh_gia_truy_xuat_va_do_tre.md:
-# - MIN_RELEVANCE: patient-flow floor; unrelated questions top out at 0.45, profile queries'
-#   5th passage never falls below 0.70.
-# - CHAT_MIN_RELEVANCE: chat floor; near-topic out-of-scope questions (flu, lung cancer) top
-#   out at 0.52, every labelled in-scope question scores at least 0.61.
+# - MIN_RELEVANCE: patient-flow floor; unrelated questions top out at 0.49, the three passages
+#   quoted for a profile never score below 0.63.
+# - CHAT_MIN_RELEVANCE: chat floor; near-topic out-of-scope questions (lung cancer) top
+#   out at 0.51 (seasonal flu, 0.61, gets through), labelled in-scope questions score at least 0.65.
 # - STRONG_RELEVANCE: best passage needed for evidence_status "sufficient".
 # - ASK_GRAPH_BOOST: chat graph boost; it only reorders near-ties (scores of the top ten sit
 #   within ~0.08), a larger one let any graph-linked passage outrank the best match. The
@@ -25,6 +26,16 @@ MIN_RELEVANCE = 0.5
 CHAT_MIN_RELEVANCE = 0.55
 STRONG_RELEVANCE = 0.6
 ASK_GRAPH_BOOST = 0.03
+# - VIETNAMESE_BOOST: chat boost for passages the reader can read; a foreign passage has to fit
+#   clearly better to be quoted before a Vietnamese one.
+VIETNAMESE_BOOST = 0.03
+# A question whose meaning moves further than this when the words that occur nowhere in the KB are
+# removed is about something the documents do not cover ("cà phê"); filler words barely move it.
+SAME_MEANING = 0.94
+# A word found in only a few passages ("xoài") says more about the question than its general topic,
+# so those passages move ahead of near-ties about a similar subject ("chuối").
+RARE_WORD_PASSAGES = 5
+RARE_WORD_BOOST = 0.05
 GRAPH_BOOST = 0.15
 BROAD_N_RESULTS = 5
 BROAD_QUERY = (
@@ -32,17 +43,20 @@ BROAD_QUERY = (
     " gồm xét nghiệm đường huyết, thay đổi lối sống và khi nào cần đi khám bác sĩ."
 )
 # Chat follows every graph link of the risk factors named in the question: INCREASES_RISK_OF
-# (how the factor affects risk) and interventions / tests (what to do). Routing by the
-# question's intent was tried twice (keyword lists; embedding examples, 28/30 intents right on
-# the held-out set); neither answered better than following every link, so no intent is
-# detected. See docs/danh_gia_truy_xuat_va_do_tre.md, section 3e.
+# (how the factor affects risk) and interventions / tests (what to do). Choosing links by the
+# question's intent did not answer better (docs/danh_gia_truy_xuat_va_do_tre.md, section 4).
 ANSWER_PASSAGES = 3
 ANSWER_CHARS = 320
-SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+|\s+(?=-\s)")
+# "ThS. BS. Nguyễn Văn A" is one name, not three sentences.
+SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])(?<!S\.)\s+|\s+(?=-\s)")
+# A sentence that limits the one before it: "chứng minh hiệu quả… Tuy nhiên, trên người còn hạn chế".
+CAVEAT = re.compile(r"(?:tuy nhiên|tuy vậy|nhưng|however|but)(?!\w)", re.IGNORECASE)
 # Answers are written in Vietnamese; a passage from a source in another language is quoted as is
 # (the system does not translate medical text) and marked so the reader knows.
 ANSWER_LANGUAGE = "vi"
 LANGUAGE_NAMES = {"vi": "tiếng Việt", "en": "tiếng Anh"}
+ANSWER_OPENING = "Theo các tài liệu y khoa trong cơ sở tri thức:"
+NOT_IN_DOCUMENTS = "Tài liệu hiện có không nhắc đến đúng điều bạn hỏi. Dưới đây chỉ là thông tin gần nhất tìm được:"
 NO_ANSWER = (
     "Tôi không tìm thấy nội dung phù hợp trong cơ sở tri thức về đái tháo đường để trả lời "
     "câu hỏi này. Bạn có thể hỏi về triệu chứng, chẩn đoán, xét nghiệm, yếu tố nguy cơ, "
@@ -50,11 +64,23 @@ NO_ANSWER = (
 )
 
 
-# Passages that give medication doses (e.g. insulin units, "điều chỉnh liều") stay in the KB but
-# are never shown to users: the system must not prescribe medication or dosage. Glucose cut-offs
-# in mg/dL are diagnostic criteria, not doses, so they are not matched.
+# Passages that give medication doses stay in the KB but are never shown to users: the system must
+# not prescribe. The rule is the same for both corpus languages: the word "dose" with a number in
+# the same sentence, a change of dose, insulin units, or milligrams with a number of takings
+# ("500 mg twice daily"). Food amounts are totals per day ("2,000 mg Na/ngày"), so they stay
+# visible, and so do "dùng đúng liều lượng" and glucose cut-offs in mg/dL.
+# Not caught: a dose with neither the word nor a number of takings ("one tablet twice a day",
+# "850 mg with breakfast"); keep such text out with `exclude` in data/corpus/sources.json.
 DOSING_PATTERN = re.compile(
-    r"(?<!\w)liều(?!\w)|đ\.?\s?v\s*/\s*kg|(?<!\w)đ\.?\s?v(?!\w)|\d+\s*đơn vị|(?<!\w)units?(?!\w)",
+    r"(?<!\w)(?:"
+    r"(?:tăng|giảm|chỉnh) liều|liều(?!\w)[^.;]*\d"
+    r"|(?:increas|rais|reduc|lower|decreas|adjust|doubl)\w*(?:\s+\w+){0,3}\s+dos(?:es?|ages?)(?!\w)"
+    r"|dos(?:es?|ages?)(?!\w)[^.;]*\d"
+    r"|đ\.?\s?v(?!\w)|units?(?!\w)"
+    r")"
+    r"|đ\.?\s?v\s*/\s*kg|\d+\s*đơn vị"
+    r"|\d\s*-?(?:mg|mcg|µg|milligrams?|micrograms?)(?!\w)[^.;]*(?<!\w)"
+    r"(?:once|twice|x\s*\d|(?:\d+|one|two|three|four|một|hai|ba|bốn)\s*(?:times|lần))(?!\w)",
     re.IGNORECASE,
 )
 
@@ -64,14 +90,16 @@ def is_dosing_text(text):
     return bool(DOSING_PATTERN.search(text or ""))
 
 
-def source_language_note(item):
-    """Note such as "(nguồn tiếng Anh) " for a passage not in the answer language, else "".
+def is_foreign(item):
+    """True for a passage not in the answer language (unknown `lang` counts as Vietnamese)."""
+    return item.get("lang") not in (None, ANSWER_LANGUAGE)
 
-    Passages with an unknown language (KB loaded before `lang` was stored) get no note.
-    """
-    lang = item.get("lang")
-    if not lang or lang == ANSWER_LANGUAGE:
+
+def source_language_note(item):
+    """Note such as "(nguồn tiếng Anh) " for a passage not in the answer language, else ""."""
+    if not is_foreign(item):
         return ""
+    lang = item["lang"]
     return f"(nguồn {LANGUAGE_NAMES.get(lang, lang)}) "
 
 
@@ -90,13 +118,22 @@ def split_sentences(text):
     return [s for s in SENTENCE_SPLIT.split(" ".join(text.split())) if s.strip()]
 
 
+def is_question(sentence):
+    """Web articles repeat the reader's question ("Tiểu đường có ăn cơm được không?").
+
+    It resembles every similar question but answers none, so it is neither matched nor quoted.
+    """
+    return sentence.rstrip().endswith("?")
+
+
 def focused_excerpt(text, question_vector, embed, limit=ANSWER_CHARS):
     """The sentences of `text` closest to the question, in passage order, about `limit` chars.
 
     A long passage often answers the question only in its middle, so cutting it from the start
     (`excerpt`) can drop exactly the part that was asked about; blind grading of whole answers
-    preferred this on 11 held-out questions and the cut on 2. `embed` maps a list of
-    sentences to unit vectors (the agent passes a per-passage cache).
+    preferred this on 11 held-out questions and the cut on 2. A caveat (`CAVEAT`) is always
+    quoted with the sentence it limits, even if that goes over `limit`. `embed` maps a list
+    of sentences to unit vectors (the agent passes a per-passage cache).
     """
     text = " ".join(text.split())
     if len(text) <= limit:
@@ -106,13 +143,17 @@ def focused_excerpt(text, question_vector, embed, limit=ANSWER_CHARS):
         return excerpt(text, limit)
     vectors = embed(sentences)
     scores = [sum(a * b for a, b in zip(v, question_vector)) for v in vectors]
+    answering = [i for i, s in enumerate(sentences) if not is_question(s)] or range(len(sentences))
     chosen, used = [], 0
-    for index in sorted(range(len(sentences)), key=lambda i: scores[i], reverse=True):
-        length = len(sentences[index]) + 1
-        if chosen and used + length > limit:
+    for index in sorted(answering, key=lambda i: scores[i], reverse=True):
+        if index in chosen or (chosen and used + len(sentences[index]) + 1 > limit):
             continue
-        chosen.append(index)
-        used += length
+        group = [index]
+        while group[-1] + 1 < len(sentences) and CAVEAT.match(sentences[group[-1] + 1]):
+            group.append(group[-1] + 1)
+        group = [i for i in group if i not in chosen]
+        chosen += group
+        used += sum(len(sentences[i]) + 1 for i in group)
     if len(chosen) == 1 and len(sentences[chosen[0]]) > limit:
         return excerpt(sentences[chosen[0]], limit)
     chosen.sort()
@@ -126,6 +167,13 @@ def focused_excerpt(text, question_vector, embed, limit=ANSWER_CHARS):
     if chosen[-1] != len(sentences) - 1:
         parts.append("…")
     return " ".join(parts)
+
+
+def sentence_pairs(text):
+    """Every two neighbouring sentences of a passage, questions left out (see `is_question`)."""
+    sentences = split_sentences(text)
+    sentences = [s for s in sentences if not is_question(s)] or sentences
+    return [" ".join(sentences[i : i + 2]) for i in range(max(1, len(sentences) - 1))]
 
 
 def term_pattern(terms):
@@ -158,40 +206,65 @@ class RetrievalAgent:
         embedding_model,
         min_relevance=MIN_RELEVANCE,
         ask_min_relevance=None,
+        triage=None,
     ):
-        """`ask_min_relevance` defaults to `min_relevance`; from_settings sets the chat floor."""
+        """`ask_min_relevance` defaults to `min_relevance`; from_settings sets the chat floor.
+
+        `triage` is replaced only in tests, whose embeddings carry no meaning.
+        """
         self.embedding_model = embedding_model
+        self.triage = triage or ChatTriage(embedding_model)
         self.min_relevance = min_relevance
         self.ask_min_relevance = min_relevance if ask_min_relevance is None else ask_min_relevance
         self.kb = knowledge_base
         self.kb_source = type(knowledge_base).__name__
         evidence = self.kb.all_evidence()
 
-        self.factor_names = self.kb.risk_factor_names()
         # Chat questions are matched against each risk factor's name and KB `aliases`, so the
         # vocabulary is knowledge-base data; factors without a model key are found as well.
-        terms = getattr(self.kb, "risk_factor_terms", dict)()
+        terms = self.kb.risk_factor_terms()
+        # Model feature -> display name, for the factors the model knows.
+        self.factor_names = {row["key"]: row["name"] for row in terms.values() if row["key"]}
         self.factor_patterns = {
             factor_id: pattern
             for factor_id, row in terms.items()
-            if (pattern := term_pattern([row["name"], *row.get("aliases", [])]))
+            if (pattern := term_pattern([row["name"], *row["aliases"]]))
         }
         self.evidence = {item["evidence_id"]: item for item in evidence}
         self.withheld = {i for i, item in self.evidence.items() if is_dosing_text(item["text"])}
         # evidence_id -> sentence vectors; the KB text is fixed for the agent's lifetime, so each
         # passage is split and embedded once, the first time it is shown in a chat answer.
         self._sentence_vectors = {}
-        # The KB is small (~150 passages), so the index is a matrix of unit vectors built at
+        # The KB is small (a few hundred passages), so the index is a matrix of unit vectors built at
         # startup (well under a second on GPU) and searched by one matrix product.
         self.ids = [item["evidence_id"] for item in evidence]
-        self.matrix = np.array(
-            self.embedding_model.embed_texts(
-                [f"{item['section'] or ''}. {item['text']}" for item in evidence]
-            )
-            if evidence
-            else [],
-            dtype=np.float32,
-        )
+        self.matrix = self._embed([f"{item['section'] or ''}. {item['text']}" for item in evidence])
+        # Chat also searches pairs of sentences: a long passage covers several topics, so its own
+        # vector hides the one line that answers a specific question ("ăn xoài được không").
+        # The model scores a passage lower when it is not in the language of the question, so a
+        # foreign passage is searched through its machine translation (never shown to users).
+        pairs = []
+        for row, item in enumerate(evidence):
+            if item.get("text_vi"):
+                section = item["section_vi"]
+                texts = [item["text_vi"], *sentence_pairs(item["text_vi"])]
+            else:
+                section, texts = item["section"] or "", sentence_pairs(item["text"])
+            pairs += [(row, f"{section}. {text}") for text in texts]
+        self.pair_rows = [row for row, _text in pairs]
+        self.pair_matrix = self._embed([text for _row, text in pairs])
+
+        vietnamese = [
+            f"{item['section_vi']}. {item['text_vi']}" if item.get("text_vi") else item["text"]
+            for item in evidence
+            if item.get("text_vi") or not is_foreign(item)
+        ]
+        names = [name for row in terms.values() for name in (row["name"], *row["aliases"])]
+        self.accents = AccentRestorer([*vietnamese, *names])
+        self.word_passages = {}  # word -> ids of the passages that contain it
+        for item in evidence:
+            for word in WORD.findall(f"{item['text']} {item.get('text_vi') or ''}".lower()):
+                self.word_passages.setdefault(word, set()).add(item["evidence_id"])
 
     @classmethod
     def from_settings(cls, settings):
@@ -212,10 +285,39 @@ class RetrievalAgent:
             driver.close()
             raise
 
-    def _scores(self, query_vector):
-        """evidence_id -> cosine similarity with the query, for every indexed passage."""
-        scores = self.matrix @ np.asarray(query_vector, dtype=np.float32)
+    def _embed(self, texts):
+        vectors = self.embedding_model.embed_texts(texts) if texts else []
+        return np.array(vectors, dtype=np.float32)
+
+    def _scores(self, query_vector, pairs=False):
+        """evidence_id -> cosine similarity with the query, for every indexed passage.
+
+        With `pairs`, the best pair of sentences counts when it is closer than the whole passage.
+        """
+        query_vector = np.asarray(query_vector, dtype=np.float32)
+        scores = self.matrix @ query_vector
+        if pairs:
+            np.maximum.at(scores, self.pair_rows, self.pair_matrix @ query_vector)
         return dict(zip(self.ids, scores.tolist()))
+
+    def _rare_word_passages(self, question):
+        """Ids of the passages sharing a rare word with the question (everyday words excluded)."""
+        found = (
+            self.word_passages.get(word, set())
+            for word in WORD.findall(question.lower())
+            if word not in EVERYDAY_WORDS
+        )
+        return set().union(*(ids for ids in found if len(ids) <= RARE_WORD_PASSAGES))
+
+    def _not_in_documents(self, question, question_vector):
+        """True when the words the KB never uses carry the meaning of the question."""
+        words = {word for word in WORD.findall(question.lower()) if not word[0].isdigit()}
+        unknown = {w for w in words if w not in self.word_passages and w not in self.accents.words}
+        if not unknown:
+            return False
+        rest = WORD.sub(lambda m: "" if m[0].lower() in unknown else m[0], question)
+        rest_vector = self.embedding_model.embed_text(" ".join(rest.split()))
+        return float(np.dot(rest_vector, question_vector)) < SAME_MEANING
 
     def retrieve(self, patient_data, risk, feature_explanation, n_results=3, broaden=False):
         """Top passages above the relevance floor; `broaden` adds a general-guidance query.
@@ -226,8 +328,8 @@ class RetrievalAgent:
         if not self.ids:
             return []
 
-        factors = self._risk_factors(patient_data, feature_explanation)
-        queries = [self._query_text(patient_data, risk, factors)]
+        factors = self._risk_factors(feature_explanation)
+        queries = [self._query_text(risk, factors)]
         if broaden:
             queries.append(BROAD_QUERY)
             n_results = max(n_results, BROAD_N_RESULTS)
@@ -261,13 +363,16 @@ class RetrievalAgent:
     def ask(self, question, n_results=5):
         """Answer a free-text question from the KB and return the full retrieval trace.
 
-        A dangerous situation (see `tools/chat_triage.py`) gets its fixed reply first. Otherwise:
-        embed the question, rank every passage by cosine similarity, drop those below
-        the relevance floor, then boost passages that the graph links to risk factors named in
-        the question (risk links and intervention / test links). The answer is stitched from the
-        question-closest sentences of the top passages (no LLM), each cited.
+        A dangerous situation or a dose question (see `tools/chat_triage.py`) gets its fixed reply
+        without passages. Otherwise: rank every passage by cosine similarity with the question
+        (whole or best pair of sentences), drop those below the relevance floor, then boost
+        passages that share a rare word with the question, that the graph links to risk factors
+        named in it (risk links and intervention / test links) or that are in Vietnamese. The
+        answer is stitched from the question-closest sentences of the top passages (no LLM), each
+        cited; it says so when the documents do not cover what was asked.
         """
-        question = " ".join(str(question).split())
+        asked = " ".join(str(question).split())
+        question = self.accents.restore(asked)
         factors = self._question_factors(question)
         trace = {
             "question": question,
@@ -277,22 +382,23 @@ class RetrievalAgent:
             "min_relevance": self.ask_min_relevance,
             "graph_factors": factors,
             "graph_boost": ASK_GRAPH_BOOST,
+            "vietnamese_boost": VIETNAMESE_BOOST,
             "withheld_dosing_passages": len(self.withheld),
         }
-        danger, warning = triage(question) or (None, None)
+        question_vector = self.embedding_model.embed_text(question) if question else None
+        danger = self.triage(asked, question_vector) if question else None
         if danger:
             trace["triage"] = danger
         without_passages = {
-            "answer": warning or NO_ANSWER,
+            "answer": REPLIES.get(danger, NO_ANSWER),
             "citations": [],
-            "status": "urgent" if danger else "none",
+            "status": "none" if danger in (None, "dosing") else "urgent",
             "trace": trace,
         }
         if danger not in (None, "stop_medication") or not question or not self.ids:
             return without_passages
 
-        question_vector = self.embedding_model.embed_text(question)
-        semantic = self._scores(question_vector)
+        semantic = self._scores(question_vector, pairs=True)
         trace["best_score"] = round(max(semantic.values()), 3)
         linked = self._graph_links(factors, by_id=True)
         risk_rows = self._risk_links(factors)
@@ -301,18 +407,21 @@ class RetrievalAgent:
                 {**row, "support_name": f"{row['factor_name']} → {row['condition_name']}"}
             )
 
+        rare = self._rare_word_passages(question)
         ranked = []
         for evidence_id, score in semantic.items():
             if score < self.ask_min_relevance or evidence_id in self.withheld:
                 continue
             rows = linked.get(evidence_id, [])
             boost = ASK_GRAPH_BOOST if rows else 0.0
+            word_boost = RARE_WORD_BOOST if evidence_id in rare else 0.0
+            language_boost = 0.0 if is_foreign(self.evidence[evidence_id]) else VIETNAMESE_BOOST
             ranked.append(
                 {
                     **self.citation(evidence_id),
                     "relevance": round(score, 3),
                     "graph_boost": boost,
-                    "final_score": round(score + boost, 3),
+                    "final_score": round(score + boost + word_boost + language_boost, 3),
                     "via": "graph+semantic" if rows else "semantic",
                     "supports": list(dict.fromkeys(row["support_name"] for row in rows)),
                 }
@@ -324,10 +433,15 @@ class RetrievalAgent:
 
         if not citations:
             return without_passages
-        status = evidence_status(citations)
+        off_topic = self._not_in_documents(question, question_vector)
+        status = "limited" if off_topic else evidence_status(citations)
         shown = citations[:ANSWER_PASSAGES]
-        lines = [f"{warning}\n"] if warning else []
-        lines.append("Theo các tài liệu y khoa trong cơ sở tri thức:")
+        lines = [f"{REPLIES[danger]}\n"] if danger else []
+        if question != asked:
+            lines.append(
+                f"Câu hỏi được hiểu là: “{question}”. Nếu chưa đúng, bạn hãy gõ lại có dấu.\n"
+            )
+        lines.append(NOT_IN_DOCUMENTS if off_topic else ANSWER_OPENING)
         for number, item in enumerate(shown, start=1):
             text = focused_excerpt(
                 item["text"], question_vector, self._sentence_embedder(item["evidence_id"])
@@ -361,7 +475,7 @@ class RetrievalAgent:
             "lang": item.get("lang"),
         }
 
-    def _risk_factors(self, patient_data, feature_explanation):
+    def _risk_factors(self, feature_explanation):
         factors = []
         for item in feature_explanation.get("features", []):
             feature = item["feature"]
@@ -399,7 +513,7 @@ class RetrievalAgent:
 
     def _risk_links(self, factors):
         """INCREASES_RISK_OF rows for factor ids; [] when there are none or the graph fails."""
-        if not factors or not hasattr(self.kb, "risk_evidence_for_factors"):
+        if not factors:
             return []
         try:
             return self.kb.risk_evidence_for_factors(factors)
@@ -407,7 +521,7 @@ class RetrievalAgent:
             logger.warning("Graph risk lookup failed (%s); using semantic search only", exc)
             return []
 
-    def _query_text(self, patient_data, risk, factors):
+    def _query_text(self, risk, factors):
         parts = [f"Nguy cơ đái tháo đường típ 2 ở mức {RISK_LABELS.get(risk, risk).lower()}."]
         if factors:
             parts.append(

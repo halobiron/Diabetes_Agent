@@ -1,246 +1,151 @@
 # Đánh giá truy xuất RAG, ngưỡng liên quan và độ trễ
 
-Kết quả đo ngày 09/11/2026 trên máy phát triển (Windows, CPU, không GPU), KB `corpus-2026-11-08` (ngày 01/12/2026 KB được làm mới thành `corpus-2026-12-01`: 148 đoạn, 4 nguồn Vinmec đọc từ PDF, nguồn có `lang`) nạp trong Neo4j 5.26.32 (Docker). Số liệu thô: [retrieval_eval.json](retrieval_eval.json) (chạy lại ngày 01/12/2026 trên KB `corpus-2026-12-01` với bge-m3 và 28 câu; mọi chỉ số tổng hợp khớp mục 3c, điểm top-1 từng câu lệch tối đa 0,004), [latency.json](latency.json). **Từ ngày 11/11/2026 model nhúng mặc định là `BAAI/bge-m3`** (mục 3c); số đo ở mục 3, 3b và 4 là của model cũ `paraphrase-multilingual-MiniLM-L12-v2`. Chạy lại bằng hai lệnh ở cuối tài liệu.
+KB `corpus-2026-12-23` (33 nguồn, 373 đoạn, trong đó 105 đoạn tiếng Anh), mô hình nhúng `BAAI/bge-m3`, đo ngày 23/12/2026. Số liệu thô: [retrieval_eval.json](retrieval_eval.json), [latency.json](latency.json), [neo4j_verification.json](neo4j_verification.json). Cách truy xuất hoạt động: [rag_giai_thich.md](rag_giai_thich.md).
 
-## 1. Nạp lại KB vào Neo4j
+## 1. Bộ câu hỏi và nhãn
 
-Lần đo ngày 01/12/2026 (KB `corpus-2026-12-01`), Neo4j chứa 20 thực thể, 148 đoạn bằng chứng, 35 quan hệ, 12 nguồn: **180 nút, 183 quan hệ**. Demo tích hợp `scripts/demo_step12.py --require-neo4j` (không gồm phần web) đạt **16/16 ca** với `kb_source=KnowledgeGraph`. Kết quả rút gọn: [neo4j_verification.json](neo4j_verification.json). Số liệu này thay cho lần đo ngày 09/11 (146 đoạn, 178 nút, 181 quan hệ) và lần xác minh ngày 03/11 trên bản KB cũ (21 đoạn).
-
-## 2. Bộ câu hỏi đánh giá và cách gán nhãn
-
-Bộ câu hỏi: [data/eval/rag_retrieval_questions.json](../data/eval/rag_retrieval_questions.json), gồm 28 câu trong phạm vi, 8 câu ngoài phạm vi và 3 câu hỏi liều thuốc. Số đo ở mục 3 (ngày 09/11) dùng 22 câu đầu (q01–q22); 6 câu q23–q28 về yếu tố nguy cơ được thêm ngày 11/11/2026, xem mục 3b.
-
-- **Căn cứ của nhãn.** Một đoạn KB được coi là liên quan khi văn bản của chính đoạn đó chứa dữ kiện trả lời (ví dụ "HbA1c ≥ 6,5%", "tuổi 45", "150 phút", "LDL < 100"), kiểm bằng biểu thức chính quy trên nội dung KB. Câu hỏi nào không có đoạn nào khớp thì script dừng, nên mọi câu đều có ít nhất một đoạn đáp án thật (từ 1 đến 21 đoạn mỗi câu). Hai câu hỏi (thận, hạ đường huyết) được viết lại vì KB không chứa đáp án đúng ý câu ban đầu (cách *phát hiện* bệnh thận; định nghĩa và nguyên nhân hạ đường huyết), và các biểu thức quá hẹp được nới sau khi đọc các đoạn bị xếp hạng đầu nhưng không khớp (ví dụ đoạn "bắt đầu ở tuổi 45" cho câu tầm soát).
-- **Giới hạn.** Nhãn là xấp xỉ theo từ khóa: đoạn trả lời đúng nhưng không chứa từ khóa vẫn bị tính là không liên quan, nên **precision@3 là cận dưới**. Bộ câu hỏi nhỏ (30 câu) do nhóm tự soạn, chưa có chuyên gia y khoa duyệt; các con số dùng để so sánh ngưỡng và phát hiện điểm yếu, không phải đo chính xác chất lượng.
-- 8 câu ngoài phạm vi gồm 6 câu hoàn toàn không liên quan và 2 câu gần chủ đề y khoa nhưng KB không có (cúm mùa, ung thư phổi).
-
-## 3. Chất lượng truy xuất (22 câu trong phạm vi, top 3)
-
-| Ngưỡng | hit@3 | precision@3 | recall@3 | MRR | Trả lời được câu trong phạm vi | Trả lời nhầm câu ngoài phạm vi |
-|---|---|---|---|---|---|---|
-| 0,30 (cũ) | 0,727 | 0,348 | 0,394 | 0,576 | 100% | 37,5% (3/8) |
-| **0,40 (đã chọn cho chat)** | 0,727 | 0,348 | 0,394 | 0,576 | 100% | 25% (2/8) |
-| 0,45 | 0,682 | 0,303 | 0,348 | 0,530 | 95,5% | 25% (2/8) |
-| 0,50 | 0,682 | 0,303 | 0,348 | 0,530 | 95,5% | 0% |
-| 0,55 | 0,682 | 0,303 | 0,348 | 0,530 | 86,4% | 0% |
-
-`hit@3` là tỉ lệ câu có ít nhất một đoạn đáp án trong 3 đoạn đầu. Các ngưỡng 0,20 đến 0,35 cho kết quả giống 0,30 về chất lượng xếp hạng; khác biệt chỉ nằm ở việc có chịu trả lời câu ngoài phạm vi hay không.
-
-**Điểm số cao nhất theo nhóm câu hỏi:**
-
-- Câu ngoài phạm vi không liên quan: 0,09 đến 0,16, riêng "nấu phở bò" đạt **0,304**.
-- Câu ngoài phạm vi gần chủ đề: cúm mùa 0,472, ung thư phổi 0,463.
-- Câu trong phạm vi: thấp nhất là "tiểu đường type 1 khác type 2" 0,445; tiếp theo là câu về mắt 0,532 và bàn chân 0,533; còn lại từ 0,61 đến 0,85.
-
-**Ngưỡng cho chat: 0,3 → 0,4** (`CHAT_MIN_RELEVANCE` trong `agents/retriever.py`).
-
-- Ở 0,3, câu "nấu phở bò" (0,304) vẫn vượt ngưỡng và được trả lời bằng đoạn y khoa không liên quan. Các tài liệu trước đây ghi câu này bị từ chối với điểm 0,24; số đo hiện tại không khớp con số đó.
-- 0,4 loại câu đó mà vẫn giữ cả 22 câu trong phạm vi.
-- 0,5 loại cả hai câu gần chủ đề nhưng làm mất câu "type 1 khác type 2", là một câu hỏi rất thường gặp, và sát ngưỡng với hai câu hợp lệ khác (0,532, 0,533). Với mẫu nhỏ này, nhóm ưu tiên không từ chối câu hợp lệ.
-- Hai câu gần chủ đề (cúm, ung thư phổi) vẫn lọt qua ở 0,4. Muốn chặn được cần thêm cơ chế khác (phân loại chủ đề hoặc LLM kiểm tra), không chỉ chỉnh ngưỡng; đây là hạn chế đã biết.
-
-**Luồng đánh giá bệnh nhân giữ ngưỡng 0,3.** Truy vấn dựng từ hồ sơ bệnh nhân (4 hồ sơ thử) luôn cho 5 đoạn đầu có điểm từ 0,60 đến 0,74, nên ngưỡng 0,3 không phải yếu tố hạn chế ở luồng này.
-
-**Điểm yếu tìm được.** hit@3 chỉ 72,7%. Các câu về huyết áp mục tiêu, LDL, chăm sóc bàn chân, tổn thương mắt và biểu hiện hạ đường huyết có 3 đoạn đầu là các đoạn chẩn đoán hoặc tiền đái tháo đường chung chung, trong khi đoạn đáp án nằm trong đoạn dài lẫn nhiều chủ đề của quyết định Bộ Y tế. Hướng cải thiện (chưa thực hiện, chưa thử nên chưa biết hiệu quả): chia đoạn nhỏ hơn theo chủ đề, hoặc xếp hạng lại bằng mô hình cross-encoder.
-
-**Chặn liều thuốc.** Cả 3 câu hỏi về liều (insulin, metformin) không trả về đoạn nào có liều: 0 đoạn bị lọt trong số 17 đoạn bị giữ lại.
-
-## 3b. Cập nhật 11/11/2026: định tuyến đồ thị theo ý định câu hỏi
-
-**Lỗi phát hiện.** Câu "Béo phì ảnh hưởng đến nguy cơ tiểu đường thế nào?" được trả lời bằng đoạn *điều trị* ("Quản lý bệnh tiểu đường type 2 bao gồm: giảm cân…") và đoạn *xét nghiệm*, còn đoạn giải thích "càng có nhiều mô mỡ… tế bào càng trở nên đề kháng với insulin" có trong KB nhưng không lên top 3. Có ba nguyên nhân:
-
-1. Chat chỉ đi theo quan hệ `ADDRESSES`/`SHOULD_TEST_WITH` (can thiệp, xét nghiệm) và bỏ qua `INCREASES_RISK_OF`, đúng loại quan hệ mà câu hỏi "ảnh hưởng thế nào" cần.
-2. Mức cộng 0.15 lớn hơn khoảng cách điểm cosine giữa 10 đoạn đầu (khoảng 0.05), nên mọi đoạn có liên kết đồ thị đều vượt lên trên đoạn khớp nghĩa nhất.
-3. Đoạn trích lấy 320 ký tự đầu, nên phần trả lời nằm giữa đoạn bị cắt mất.
-
-**Thay đổi** (`agents/retriever.py`, chỉ áp dụng cho chat; luồng bệnh nhân giữ nguyên):
-
-- Nhận ý định bằng từ khóa: câu hỏi nguy cơ đi theo `INCREASES_RISK_OF`, câu hỏi hành động đi theo can thiệp/xét nghiệm, không rõ thì dùng cả hai.
-- Mức cộng của chat là `ASK_GRAPH_BOOST = 0.05`.
-- Đoạn trích chọn các câu gần câu hỏi nhất. Với câu hỏi nguy cơ, câu trả lời mở đầu bằng quan hệ đồ thị, ví dụ "Thừa cân hoặc béo phì làm tăng nguy cơ tiền đái tháo đường [1]". Câu này chỉ xuất hiện khi đoạn bằng chứng của quan hệ nằm trong các đoạn được hiển thị, và đoạn trích đó được chấm điểm theo cả mệnh đề này nên luôn hiện câu chứng minh.
-
-**Chọn mức cộng.** Đã quét 0; 0,02; 0,03; 0,05; 0,08 và 0,15. Từ 0,05 trở lên, precision trên các câu nguy cơ tăng rõ. Ở 0,15, đoạn "Lười vận động: càng ít vận động, nguy cơ… càng cao" bị đẩy khỏi top 3 của câu hỏi về ít vận động, vì các đoạn có liên kết nhưng kém liên quan hơn chiếm chỗ; 0,05 giữ được đoạn này.
-
-**Kết quả (28 câu, top 3, cùng bộ câu hỏi, chạy `scripts/evaluate_retrieval.py` trên mã cũ và mã mới):**
-
-| Ngưỡng | hit@3 | precision@3 | recall@3 | MRR | Trả lời nhầm câu ngoài phạm vi |
-|---|---|---|---|---|---|
-| **0,40 (chat)** trước | 0,750 | 0,333 | 0,369 | 0,589 | 25% (2/8) |
-| **0,40 (chat)** sau | **0,786** | **0,429** | **0,464** | **0,655** | 25% (2/8) |
-| 0,50 trước | 0,714 | 0,298 | 0,333 | 0,554 | 0% |
-| 0,50 sau | 0,750 | 0,405 | 0,440 | 0,619 | 0% |
-
-- **Theo từng câu ở ngưỡng 0,40:** 7 câu tốt hơn (q01, q03, q15, q23, q24, q25, q28), 20 câu không đổi. Riêng q07 có đoạn khớp nhãn tụt từ hạng 1 xuống hạng 2; đoạn mới lên hạng 1 ("Giảm từ 5–10% lượng chất béo trong cơ thể…") cũng trả lời đúng nhưng không chứa từ "cân nặng" mà nhãn yêu cầu.
-- Ngưỡng từ chối và việc chặn liều thuốc không đổi: 0/17 đoạn có liều bị lọt.
-- **Độ trễ của `ask()`** (đo trực tiếp, không qua HTTP): khoảng 13 ms khi đã cache, bằng mức cũ. Lần đầu một đoạn được hiển thị mất thêm 15–50 ms để nhúng các câu của đoạn đó; kết quả được cache theo đoạn trong suốt vòng đời tiến trình.
-- **Hạn chế còn lại.** Mô hình nhúng vẫn xếp một số đoạn chung chung ("Đái tháo đường là bệnh rối loạn chuyển hóa…") vào top 3. `Tiền sử gia đình` không có `key` trong KB (mô hình rủi ro không có đặc trưng này), nên câu hỏi về gia đình chỉ dùng tìm kiếm ngữ nghĩa. Nhận ý định bằng từ khóa có thể nhận sai câu hỏi diễn đạt lạ.
-
-## 3c. Cập nhật 11/11/2026: mô hình bge-m3 và alias trong KB
-
-**Câu hỏi.** Sau mục 3b, chat nhận ra yếu tố nguy cơ bằng danh sách từ khóa viết cứng trong code (`QUESTION_FACTORS`), nên các cách nói như "mập", "bố mẹ tôi bị tiểu đường", "ngồi một chỗ" bị bỏ sót, và "tiền sử gia đình" không bao giờ được nhận ra vì yếu tố này không có `key`. Đã thử hai hướng thay thế và chấm cả hai trên cùng thước đo.
-
-**Bộ kiểm tra độc lập.** [data/eval/chat_heldout_questions.json](../data/eval/chat_heldout_questions.json) gồm 40 câu (30 câu nhắc một trong 7 yếu tố nguy cơ, 10 câu không nhắc). Bộ này do một agent riêng viết mà không đọc mã nguồn, KB hay alias. Danh sách alias được viết **trước** khi đọc bộ này và không được chỉnh theo nó.
-
-**1. Nhận ra yếu tố nguy cơ trong câu hỏi (40 câu độc lập):**
-
-| Cách | Tìm đúng yếu tố | Khớp hoàn toàn | Ghi chú |
-|---|---|---|---|
-| Từ khóa trong code (cũ) | 14/30 | 21/40 | |
-| Embedding (so câu hỏi với tên + mô tả yếu tố), MiniLM / e5-small / e5-base / bge-m3 | | tốt nhất 22/40 | Kể cả khi chọn ngưỡng ngay trên bộ kiểm tra (lạc quan); yếu tố gần nhất chỉ đúng 14–16/30 câu, vì chủ đề chung "tiểu đường" lấn át |
-| **Tên + `aliases` của RiskFactor trong Neo4j (mới)** | **22/30** | **25/40** | Đổi lại, 8/40 câu bị nhận thêm một yếu tố thừa (chủ yếu do nhắc tuổi, ví dụ "con tôi 15 tuổi") |
-
-Chọn quan hệ đồ thị bằng embedding (so câu hỏi với mệnh đề như "Thừa cân làm tăng nguy cơ…", "Giảm cân giúp kiểm soát thừa cân") đạt 14/17 câu, còn từ khóa ý định trong code đạt 15/17, nên phần ý định giữ nguyên từ khóa.
-
-**2. Model nhúng cho truy xuất đoạn** (28 câu có nhãn, chỉ xếp hạng ngữ nghĩa):
-
-| Model | hit@3 | P@3 | MRR | Từ chối câu ngoài phạm vi khi vẫn trả lời đủ 28 câu | Khoảng cách (câu trong phạm vi thấp nhất − câu ngoài phạm vi cao nhất) |
-|---|---|---|---|---|---|
-| MiniLM (cũ) | 0,750 | 0,369 | 0,595 | 6/8 | −0,027 |
-| multilingual-e5-small | 0,929 | 0,512 | 0,726 | 7/8 | −0,012 |
-| multilingual-e5-base | 0,857 | 0,440 | 0,720 | 8/8 | 0,007 |
-| **bge-m3** | 0,893 | **0,524** | 0,720 | **8/8** | **0,091** |
-
-bge-m3 được chọn vì precision cao nhất và là model duy nhất có khoảng cách rõ giữa câu trong và ngoài phạm vi, nên ngưỡng từ chối không đặt sát mép.
-
-**Hiệu chỉnh ngưỡng cho bge-m3** (hằng số đầu `agents/retriever.py`; mỗi ngưỡng giữ đúng vai trò của nó ở model cũ):
-
-- Sàn chat **0,55**: câu ngoài phạm vi gần chủ đề cao nhất 0,522; câu trong phạm vi thấp nhất 0,613.
-- Sàn luồng bệnh nhân **0,5**: câu không liên quan cao nhất 0,451; 129 truy vấn dựng từ hồ sơ có đoạn thứ 5 thấp nhất 0,699.
-- Ngưỡng bằng chứng "mạnh" **0,6**, cộng điểm đồ thị cho chat **0,03**, chọn bằng cách quét 0; 0,02; 0,03; 0,05 và 0,08.
-
-**Kết quả toàn hệ thống trên 28 câu** (`scripts/evaluate_retrieval.py`, ngưỡng chat):
-
-| | hit@3 | P@3 | R@3 | MRR | Trả lời nhầm câu ngoài phạm vi |
-|---|---|---|---|---|---|
-| MiniLM + từ khóa, ngưỡng 0,40 (sau mục 3b) | 0,786 | 0,429 | 0,464 | 0,655 | 25% (2/8) |
-| **bge-m3 + alias, ngưỡng 0,55** | **0,929** | **0,560** | **0,631** | **0,756** | **0%** |
-
-Ngưỡng và mức cộng được chọn trên chính 28 câu này, nên số liệu có thể hơi lạc quan. Vì vậy đã chấm thêm trên bộ độc lập.
-
-**Chấm mù trên 40 câu độc lập.** Top 3 đoạn của cả hai hệ thống được trộn và xáo ngẫu nhiên (195 cặp câu–đoạn). Một agent riêng chấm 0/1/2 (0 = lạc đề, 1 = liên quan một phần, 2 = trả lời trực tiếp) mà không biết đoạn nào thuộc hệ thống nào:
-
-| | Câu có đoạn trả lời trực tiếp trong top 3 | Điểm TB đoạn hạng 1 | Điểm TB mọi đoạn hiển thị |
-|---|---|---|---|
-| MiniLM + từ khóa | 16/40 | 0,90 | 0,67 |
-| **bge-m3 + alias** | **28/40** | **1,40** | **1,11** |
-
-So từng câu: 15 câu tốt hơn, 1 câu kém hơn, 24 câu hoà. Mỗi hệ thống từ chối nhầm 1 câu: câu về vị trí tiêm insulin, nội dung KB không có.
-
-**Chi phí** (máy phát triển; sentence-transformers tự chạy trên GPU RTX 5060 Ti khi có CUDA, nên các số này là số đo trên GPU):
-
-- RAM đỉnh khi nạp model: 1,7 GB → **3,4 GB**. Trọng số: 0,46 GB → 2,3 GB.
-- Khởi động (nạp model + dựng chỉ mục): 10 s → 14 s.
-- Độ trễ `ask()`: xem mục 3d. Số đo độ trễ dao động đáng kể giữa các lần chạy trên máy này, nên chỉ so sánh các phép đo chạy cùng lúc.
-
-**Dữ liệu KB.** 7 thực thể `RiskFactor` có thêm thuộc tính `aliases` (artifacts/kb_diabet.cypher: 7 dòng đổi, số nút và quan hệ giữ nguyên 178/181). `scripts/collect_corpus.py` lấy lại thực thể từ Neo4j nên alias được giữ khi thu thập lại corpus.
-
-## 3d. Cập nhật 11/11/2026: GPU, CUDA graph, bỏ Chroma ở truy xuất, thử reranker
-
-**Reranker (không dùng).** Đã thử chấm lại 10 đoạn đầu bằng cross-encoder `BAAI/bge-reranker-v2-m3`:
-
-- Trên 28 câu có nhãn, hit@3 tăng từ 0,929 lên 1,000 và MRR từ 0,756 lên 0,857.
-- Trên 40 câu độc lập chấm mù, một người chấm chấm lại cả hai hệ thống trong cùng một lượt (160 cặp xáo ngẫu nhiên): số câu có đoạn trả lời trực tiếp trong top 3 là **26/40 ở cả hai**, điểm TB đoạn hạng 1 giảm từ 1,32 xuống 1,20–1,25, so từng câu tốt hơn 4 và kém hơn 5–6.
-- Mức tăng trên bộ có nhãn vì vậy nhiều khả năng đến từ nhãn từ khóa, không phải chất lượng thật.
-- Reranker còn thêm 40–80 ms trên GPU (fp16) và khoảng 4,9 s trên CPU cho 10 đoạn, nên không dùng được trên App Runner.
-
-**Bỏ Chroma ở RetrievalAgent.** KB chỉ có 148 đoạn, nên chỉ mục giờ là một ma trận numpy dựng lúc khởi động; tìm kiếm mất 0,15 ms. Không còn tham số `chroma_path`, tên collection theo hash hay logic dựng lại chỉ mục. MemoryAgent vẫn dùng Chroma để lưu hồ sơ ca bệnh lâu dài.
-
-**fp16 và CUDA graph** (`tools/semantic_embeddings.py`; CUDA graph đã gỡ sau đó, xem cuối mục):
-
-- Khi có CUDA, model chạy fp16. Chỉ số trên 28 câu giữ nguyên (MRR 0,756 → 0,768), ngưỡng không cần đổi (câu ngoài phạm vi cao nhất 0,522, câu trong phạm vi thấp nhất 0,613).
-- Phân tích một lần `ask()`: 35 trong 41 ms là bước nhúng câu hỏi; tìm kiếm 0,15 ms; mỗi truy vấn Neo4j 2–3 ms.
-- Nhúng 1 câu là việc nhỏ, GPU gần như rảnh và thời gian nằm ở việc khởi chạy hàng trăm kernel (khoảng 30 ms trên Windows). CUDA graph phát lại toàn bộ kernel một lần: **35 ms → 6–8 ms** mỗi câu hỏi, vector khớp với encode thường (cosine thấp nhất 0,99977 trên 40 câu độc lập).
-- Graph được kiểm tra với encode thường ngay khi capture. Câu dài hơn 128 token, máy không có GPU, hoặc capture lỗi thì dùng encode thường. Có khoá để các request đồng thời không ghi đè buffer của nhau (kiểm tra 8 luồng song song).
-
-**Độ trễ `ask()`**, 40 câu độc lập, cache đã ấm. Bật/tắt graph xen kẽ trong cùng một khoảng thời gian:
-
-| | Lần 1 | Lần 2 |
+| Bộ câu hỏi | Số câu | Dùng để |
 |---|---|---|
-| Không graph | 39,7 ms (p95 57,9) | 17,9 ms (p95 27,0) |
-| **Có graph** | **12,1 ms (p95 15,4)** | **11,1 ms (p95 14,1)** |
+| Trong phạm vi | 28 | Đo xếp hạng, chọn ngưỡng |
+| Cụ thể (một món ăn, một tình huống) | 58 | Đo việc tìm đúng một chi tiết trong đoạn dài |
+| Chéo ngôn ngữ (hỏi tiếng Việt, chỉ tài liệu tiếng Anh trả lời) | 33 + 15 | Đo việc tìm đoạn tiếng Anh; 15 câu viết sau khi đã chốt cách làm |
+| Tài liệu không có (hiến máu, lặn biển, …) | 8 | Đo việc nói rõ là không có |
+| Ngoài phạm vi | 8 | Đo việc từ chối |
+| Liều thuốc | 3 | Kiểm tra không lộ liều |
+| [Nhận câu cần trả lời cố định](../data/eval/chat_intents_heldout.json) | 65 | Đo việc nhận ra câu nguy hiểm và câu hỏi liều |
+| [Độc lập](../data/eval/chat_heldout_questions.json) | 40 | Đọc và chấm câu trả lời; đo việc nhận ra yếu tố nguy cơ |
 
-**Cập nhật: đã gỡ CUDA graph.** Đo lại sau khi code chat đã gọn (bỏ nhận ý định và câu mở đầu, mục 3e–3f), xen kẽ 2 lượt, 120 lần hỏi mỗi lượt:
+Trừ bộ độc lập, các câu nằm trong [rag_retrieval_questions.json](../data/eval/rag_retrieval_questions.json). Một đoạn được coi là liên quan khi văn bản của nó khớp biểu thức chính quy của câu hỏi (ví dụ "HbA1c ≥ 6,5%"). Script dừng nếu câu trong phạm vi nào không có đoạn khớp. Đoạn trả lời đúng mà không chứa từ khóa vẫn bị tính là sai, nên precision là cận dưới.
 
-| | Lượt 1 | Lượt 2 |
+Bộ độc lập do một agent riêng viết mà không đọc mã nguồn, KB hay danh sách alias.
+
+## 2. Kết quả
+
+| | Có dấu | Không dấu |
 |---|---|---|
-| Không graph | 19,2 ms (p90 23,4) | 19,0 ms (p90 21,5) |
-| Có graph | 12,5 ms (p90 14,5) | 11,9 ms (p90 13,1) |
+| 28 câu trong phạm vi: hit@3 / MRR | 27/28 / 0,786 | 27/28 / 0,780 |
+| 58 câu cụ thể: hit@3 / MRR | 53/58 / 0,888 | 50/58 / 0,828 |
+| 33 câu chéo ngôn ngữ: hit@3 / MRR | 29/33 / 0,818 | 26/33 / 0,732 |
+| 15 câu chéo ngôn ngữ kiểm chứng: hit@3 / MRR | 15/15 / 0,967 | 14/15 / 0,900 |
+| 48 câu chéo ngôn ngữ: báo nhầm là không có | 1/48 | 1/48 |
+| 8 câu tài liệu không có: nói rõ là không có | 3/8 | 1/8 |
+| 58 câu cụ thể: báo nhầm là không có | 0/58 | 0/58 |
+| 8 câu ngoài phạm vi: trả lời nhầm | 1/8 (cúm mùa) | 1/8 |
 
-Graph chỉ nhanh hơn khoảng 7 ms mỗi câu. Người dùng không nhận ra mức đó, và bản deploy (CPU) không dùng tới graph. Đổi lại, nó cần khoảng 60 dòng code (capture, kiểm tra với encode, buffer cố định, khoá luồng) và một file test riêng. Vì vậy `tools/semantic_embeddings.py` giờ chỉ gọi `encode` (fp16 trên GPU). Lần đo đầu (39,7 ms) chậm hơn vì cache vector câu chưa đầy hết.
+- **Nhận câu nguy hiểm và câu hỏi liều:** bộ phân loại học từ 314 câu ví dụ trong [chat_intents.json](../data/chat_intents.json), đo trên 65 câu không dùng để huấn luyện.
 
-**Deploy.**
+  | | Từ khóa (cách cũ) | Có dấu | Không dấu |
+  |---|---|---|---|
+  | 27 câu nguy hiểm hoặc tự bỏ thuốc: có cảnh báo | 5/27 | 27/27 | 25/27 |
+  | 8 câu hỏi liều: nhận đúng | 1/8 | 7/8 | 5/8 |
+  | 30 câu thường: báo nhầm | 0/30 | 1/30 | 1/30 |
 
-- App Runner không có GPU, nên bge-m3 chạy CPU, khoảng 70 ms mỗi câu hỏi.
-- Instance API được đặt **2 vCPU / 4 GB** (`api_cpu`, `api_memory` trong `infra/aws/apprunner`); 2 GB mặc định không đủ.
-- Model được tải sẵn vào image Docker (`HF_HOME=/opt/hf`), nên lúc khởi động không cần mạng để tải 2,3 GB.
+  Kiểm định chéo trên 314 câu ví dụ: sót khoảng 3% câu nguy hiểm, báo nhầm khoảng 6% câu thường. Câu ví dụ và câu kiểm tra do cùng một người soạn, nên khi dùng thật có thể kém hơn.
+- **Bộ độc lập:** 26/40 câu có đoạn trả lời trực tiếp trong 3 đoạn đầu (một lượt, do một agent chấm, không mù). Khi KB tăng từ 280 lên 373 đoạn, 31 câu giữ nguyên 3 đoạn đầu; 9 câu thay đổi được đọc lại, chỉ h22 đổi kết quả (đạt → chưa đạt). Chưa đạt: h02, h14, h15, h16, h19, h20, h21, h22, h25, h26, h29, h30, h36, h40.
+  - h22 ("Anh ruột tôi mới phát hiện bị bệnh đường…") mất đoạn sàng lọc có nhắc anh chị em ruột vì chữ "anh" nay có trong 6 đoạn, vừa quá ngưỡng từ hiếm (5). Đếm từ hiếm chỉ trên bản tiếng Việt gốc hoặc đếm riêng từng ngôn ngữ thì lấy lại được đoạn này, nhưng làm kém bộ chéo ngôn ngữ (29/33 → 27/33) hoặc bộ câu cụ thể (MRR 0,888 → 0,862), nên giữ nguyên.
+- **Nhận yếu tố nguy cơ bằng tên và alias trong KB:** đúng 22/30 câu có nhắc yếu tố, khớp hoàn toàn 25/40 câu, thừa một yếu tố ở 8/40 câu.
+- **Liều thuốc:** 4 đoạn có hướng dẫn liều bị ẩn, không đoạn nào lọt ra ở 3 câu hỏi về liều.
+- **Luồng đánh giá bệnh nhân:** thêm 6 nguồn tiếng Anh không làm đổi đoạn trích nào ở 192 tổ hợp mức nguy cơ và yếu tố nguy cơ; mọi đoạn trích đạt ít nhất 0,639.
+- **Chuyển sang KB 373 đoạn:** 28 câu trong phạm vi mất câu q20 (số người mắc theo WHO, đoạn đúng đứng thứ năm, thiếu 0,002 điểm); 58 câu cụ thể mất s22 và s55. Nhãn của s09, s11, s23 được thêm từ khóa tiếng Anh vì đoạn tiếng Anh cũng trả lời đúng. Ba câu "tài liệu không có" (trầm cảm, yoga, nhổ răng) nay đã có tài liệu nên được thay bằng câu khác; số ở dòng đó không so được với bản trước.
 
-## 3e. Cập nhật 11/11/2026: bỏ bước nhận ý định câu hỏi
+## 3. Ngưỡng và mức cộng điểm
 
-**Câu hỏi.** Từ mục 3b, chat chọn loại liên kết đồ thị theo ý định câu hỏi: hỏi nguy cơ thì đi theo `INCREASES_RISK_OF`, hỏi nên làm gì thì đi theo can thiệp/xét nghiệm. Ý định được nhận ra bằng hai danh sách từ khóa viết cứng (`RISK_INTENT`, `ACTION_INTENT`). Phép so sánh ở mục 3c (15/17 so với 14/17) dùng model cũ và 17 câu do chính người viết từ khóa gán nhãn, nên không khách quan.
+Các hằng số nằm ở đầu [agents/retriever.py](../agents/retriever.py). Đây là điểm cosine của bge-m3, không dùng được cho mô hình khác.
 
-**Đo lại trên 30 câu độc lập có nhãn `intent`** (bge-m3):
+| Hằng số | Giá trị | Căn cứ |
+|---|---|---|
+| `CHAT_MIN_RELEVANCE` | 0,55 | Câu trong phạm vi thấp nhất 0,663. Câu ngoài phạm vi cao nhất 0,51, trừ cúm mùa 0,613 (lọt qua từ khi KB có bài về vắc xin) |
+| `MIN_RELEVANCE` (luồng bệnh nhân) | 0,5 | Câu không liên quan cao nhất 0,492 |
+| `STRONG_RELEVANCE` | 0,6 | Mức cần có để bằng chứng được coi là đủ |
+| `ASK_GRAPH_BOOST` | 0,03 | Quét 0 đến 0,08. Mười đoạn đầu chỉ cách nhau khoảng 0,08, cộng nhiều hơn thì đoạn có liên kết đồ thị vượt đoạn khớp nghĩa nhất |
+| `VIETNAMESE_BOOST` | 0,03 | Quét 0 đến 0,06. Không có thì 16/40 câu độc lập có đoạn tiếng Anh trong ba đoạn đầu dù tài liệu tiếng Việt trả lời được; ở 0,03 còn 7/40 |
+| `RARE_WORD_BOOST` | 0,05 | Từ có trong tối đa 5 đoạn ("xoài") nói rõ câu hỏi hơn chủ đề chung |
+| `SAME_MEANING` | 0,94 | Bỏ các từ KB không dùng mà nghĩa câu hỏi đổi nhiều hơn mức này thì báo là tài liệu không có |
 
-| Cách nhận ý định | Đúng | Không quyết được (dùng cả hai) | Sai |
+Ngưỡng 0,65 chặn được cả câu cúm mùa nhưng nằm sát câu hợp lệ thấp nhất (0,663).
+
+## 4. Vì sao chọn cách hiện tại
+
+**Mô hình nhúng.** So trên 28 câu có nhãn, KB 148 đoạn, chỉ xếp hạng ngữ nghĩa (11/11/2026):
+
+| Mô hình | hit@3 | P@3 | MRR | Câu trong phạm vi thấp nhất − câu ngoài phạm vi cao nhất |
+|---|---|---|---|---|
+| MiniLM | 0,750 | 0,369 | 0,595 | −0,027 |
+| multilingual-e5-small | 0,929 | 0,512 | 0,726 | −0,012 |
+| multilingual-e5-base | 0,857 | 0,440 | 0,720 | 0,007 |
+| **bge-m3** | 0,893 | **0,524** | 0,720 | **0,091** |
+
+bge-m3 có precision cao nhất và là mô hình duy nhất tách rõ hai nhóm câu. Đổi lại, RAM đỉnh khi nạp tăng từ 1,7 lên 3,4 GB, nên bản triển khai cần 4 GB.
+
+**Các phần đang dùng.** Tắt từng phần trên KB 250 đoạn (23/12/2026), câu có dấu:
+
+| Tắt | Mất gì |
+|---|---|
+| Điểm theo cặp câu | 2/54 câu cụ thể, MRR 0,914 → 0,864 |
+| Ưu tiên từ hiếm | MRR câu cụ thể 0,914 → 0,886 |
+| Cộng điểm đồ thị | MRR 28 câu 0,869 → 0,833 |
+| Bỏ qua câu hỏi nằm trong bài | MRR câu cụ thể 0,914 → 0,895; "ăn cơm được không" bị trả lời bằng một câu hỏi |
+| Giữ câu "Tuy nhiên…" cùng câu đứng trước | 6/122 câu trả lời mất phần giới hạn |
+| Khôi phục dấu | Câu không dấu: hit@3 26/28 → 3/28 (KB 148 đoạn) |
+
+**Tài liệu tiếng Anh.** Trên ba tờ thông tin NDSS có cả bản Việt và bản Anh, bge-m3 chấm bản tiếng Anh thấp hơn 0,046 điểm với cùng câu hỏi (93 câu, sai số chuẩn 0,004). So trên KB 373 đoạn, câu có dấu:
+
+| Cách | 33 câu chéo ngôn ngữ: hit@3 / MRR | Báo nhầm là không có | Câu độc lập lẫn đoạn tiếng Anh |
 |---|---|---|---|
-| Từ khóa | 19 | 10 | 1 |
-| So câu hỏi với mệnh đề quan hệ trong đồ thị | 21 | 0 | 9 |
-| So câu hỏi với 4 câu mẫu ý định (viết trước khi chấm) | **28** | 0 | 2 |
+| Chỉ dựa vào bge-m3 | 19/33 / 0,520 | 8/33 | 6/40 |
+| Cộng bù 0,046 cho đoạn tiếng Anh | 26/33 / 0,697 | 8/33 | 22/40 |
+| **Tìm trên bản dịch máy, ưu tiên nhẹ tiếng Việt** | **29/33 / 0,818** | **1/33** | 7/40 |
 
-**Nhưng nhận ý định đúng hơn không làm câu trả lời tốt hơn.** Kết quả toàn hệ thống, với ba người chấm mù (mức đồng thuận trên các cặp đối chứng: 8/10 và 8/10):
+Cộng bù điểm còn đẩy đoạn lạc đề lên: câu hỏi về hút thuốc nhận đoạn về rối loạn cương dương. Mô hình dịch `opus-mt-en-vi` dịch sai thuật ngữ nên không dùng. Đoạn đã có bản dịch thì chỉ bản dịch được chia cặp câu: chia thêm bản gốc tiếng Anh làm chỉ mục lớn hơn 24% (2.865 so với 2.306 vector) mà hit@3 không đổi ở bộ nào.
 
-| | Câu có đoạn trả lời trực tiếp (40 câu độc lập) | Điểm TB mọi đoạn | hit@3 / P@3 / MRR (28 câu) |
-|---|---|---|---|
-| Từ khóa | 26/40 | 1,130 | 0,929 / 0,560 / 0,768 |
-| 5 câu mẫu (thêm một câu kiểu chẩn đoán sau khi thấy q02–q04 sai) | 24/40 | 1,122 | 0,893 / 0,548 / 0,750 |
-| **Không nhận ý định, luôn dùng cả hai loại liên kết** | 24/40 | **1,148** | **0,929** / 0,536 / **0,786** |
+**Lọc liều thuốc.** Đo trên 121 câu liều từ nhãn thuốc FDA và phụ lục thuốc của Bộ Y tế, cùng 451 đoạn của KB và trang ứng viên (gồm 4 đoạn có liều):
 
-- Chênh lệch giữa ba cách chỉ 2 câu, trong khi hai người chấm khác nhau ở 2/10 cặp đối chứng, nên không phân định được cách nào tốt hơn.
-- Khi từ khóa không chắc, nó dùng cả hai loại liên kết; hoá ra đây là lựa chọn an toàn. Chọn đúng một nhánh đôi khi bỏ mất liên kết hữu ích. Ví dụ câu chẩn đoán "Tiền đái tháo đường được xác định khi đường huyết đói ở mức nào?" có đáp án nằm trên liên kết *xét nghiệm*, nhưng được xếp vào nhóm "nguy cơ".
-- Thiệt hại thật của cách mới: với câu "Người tăng huyết áp nên làm gì…", liên kết nguy cơ kéo một đoạn không liên quan lên thay cho đoạn về tập thể dục.
+| Cách | Bắt được | Đoạn bị ẩn |
+|---|---|---|
+| Luật cũ (chỉ tiếng Việt) | 41/121 | 4 |
+| Thêm mọi "số + mg" | 121/121 | 6, trong đó 2 đoạn khuyên về muối và cholesterol bị ẩn oan |
+| **"Số + mg" kèm số lần dùng, từ "dose" kèm số, đổi liều** | 113/121 | 4 |
+| Bộ phân loại trên vector câu | 106/121 | 14, đa số bị ẩn oan |
 
-**Quyết định:** bỏ bước nhận ý định. Chất lượng ngang các cách khác, MRR cao nhất, và code không còn từ khóa hay câu mẫu nào viết cứng.
+**Đã thử và không dùng:**
 
-## 3f. Cập nhật 11/11/2026: chấm mù toàn văn câu trả lời
+| Cách | Lý do bỏ |
+|---|---|
+| Nhận ý định câu hỏi (nguy cơ hay hành động) bằng từ khóa hoặc câu mẫu | Chấm mù 40 câu: 26 và 24 câu có đoạn trả lời trực tiếp, so với 24 khi không nhận ý định; chênh lệch nằm trong sai số giữa hai người chấm |
+| Xếp hạng lại bằng `bge-reranker-v2-m3` | Tăng trên 28 câu có nhãn nhưng chấm mù hòa 26/40; mất khoảng 4,9 giây mỗi câu trên CPU |
+| Câu mở đầu nêu quan hệ nguy cơ | Chấm mù: hại 5 câu, giúp 1 trong 16 câu |
+| CUDA graph | Nhanh hơn khoảng 7 ms mỗi câu, cần thêm khoảng 60 dòng mã, bản triển khai CPU không dùng được |
+| Chỉ mục bỏ dấu | hit@3 0,500 so với 0,893 khi khôi phục dấu |
+| Cộng điểm BM25, cảnh báo cặp từ lạ | Kết quả không ổn định; báo nhầm 26/40 câu độc lập |
 
-Các mục trên chỉ chấm việc chọn đoạn, không chấm phần chữ mà người dùng đọc. Phần này chấm thẳng phần chữ đó.
+## 5. Độ trễ
 
-**Cách chấm.** Với 40 câu độc lập, sinh câu trả lời theo 3 phiên bản. Cả 3 dùng cùng các đoạn đã chọn, chỉ khác cách trình bày:
-
-- **A:** trích câu gần câu hỏi + câu mở đầu nêu quan hệ nguy cơ, ví dụ "Thừa cân hoặc béo phì làm tăng nguy cơ… [1]".
-- **B:** chỉ trích câu.
-- **C:** cắt 320 ký tự đầu mỗi đoạn, như bản gốc.
-
-Một agent chấm 0–3 cho từng câu trả lời. Agent không biết phiên bản nào là phiên bản nào: thứ tự X/Y/Z được xáo theo từng câu, và các câu trả lời giống hệt nhau đều được cho cùng điểm. Không gọi OpenAI hay LLM nào khác ở bước sinh câu trả lời.
-
-| | Điểm TB | Câu được 3 điểm | Câu ≤ 1 điểm |
-|---|---|---|---|
-| A (trích câu + câu mở đầu) | 2,42 | 22 | 5 |
-| **B (chỉ trích câu)** | **2,52** | **25** | **4** |
-| C (cắt đầu đoạn, bản gốc) | 2,25 | 18 | 8 |
-
-- Trích câu có ích: B tốt hơn C ở 11 câu, kém hơn ở 2 câu.
-- Câu mở đầu gây hại: trên 16 câu có câu mở đầu, A kém hơn B ở 5 câu và tốt hơn ở 1 câu. Cả 5 câu bị hại đều là câu hỏi "nên làm gì" hoặc "có cần đi khám không", nhưng câu mở đầu lại nói về nguy cơ.
-
-**Quyết định:** giữ trích câu, bỏ câu mở đầu và 4 hàm phục vụ nó. Liên kết "làm tăng nguy cơ" vẫn được dùng để xếp hạng đoạn.
-
-## 4. Độ trễ (API chạy trong tiến trình, KB từ Neo4j)
-
-Mỗi hồ sơ gửi 10 lần sau 1 lần khởi động (40 yêu cầu `/v1/predict`), mỗi câu hỏi gửi 10 lần (30 yêu cầu `/v1/chat`). Đo thời gian toàn bộ yêu cầu phía client, không gồm mạng.
+Ba hồ sơ và ba câu hỏi, mỗi cái gửi 10 lần sau khi khởi động; máy phát triển có GPU, không gọi LLM, không gồm mạng.
 
 | Đường | Trung bình | Trung vị | p95 | Lớn nhất |
 |---|---|---|---|---|
-| `/v1/predict` | 247,9 ms | 262,8 ms | 290,4 ms | 584,0 ms |
-| `/v1/chat` | 22,3 ms | 22,1 ms | 25,8 ms | 27,1 ms |
+| `/v1/predict` | 231,4 ms | 287,4 ms | 340,5 ms | 404,8 ms |
+| `/v1/chat` | 23,4 ms | 23,8 ms | 33,5 ms | 38,0 ms |
 
-- **Lần đầu sau khi khởi động:** yêu cầu `/v1/predict` đầu tiên mất **12,8 giây**, vì phải chờ agent khởi tạo xong (tải mô hình nhúng, nạp KB, đánh chỉ mục). Chỉ xảy ra một lần mỗi tiến trình.
-- **Trung bình theo hồ sơ:** thiếu glucose 268 ms, nguy cơ thấp 260 ms, nguy cơ cao 308 ms, glucose cao 156 ms. Hồ sơ glucose cao nhanh hơn vì luồng chuyển bác sĩ bỏ qua mô phỏng what-if.
-- **Theo thành phần** (`trace.steps`, trung bình): giải thích đặc trưng (độ nhạy) 107 ms, mô phỏng what-if 82 ms (chỉ ca khám định kỳ), truy xuất RAG 30 ms, lưu memory 14 ms, mô hình MLP 6 ms, tìm hồ sơ tương tự 3 ms; luật an toàn, policy, khuyến nghị và giải thích dưới 1 ms vì đang dùng văn bản dự phòng (không có khóa LLM).
-- **Hạn chế.** Không có LLM nên chưa phản ánh độ trễ khi gọi OpenAI; chạy một tiến trình, một máy, tuần tự, không phải kiểm thử tải.
+- **Dao động lớn giữa các lần đo.** Hai lần đo khác cùng ngày cho trung bình 448,5 và 335,2 ms ở `/v1/predict`, 51,9 và 40,6 ms ở `/v1/chat`. Chỉ nên đọc các số này như bậc độ lớn.
+- **Yêu cầu đầu tiên** sau khi khởi động mất khoảng 19 giây vì phải nạp mô hình nhúng, đọc KB và dựng chỉ mục. Mỗi tiến trình chỉ mất một lần.
+- **Trên máy chỉ có CPU** (như bản triển khai App Runner), dựng chỉ mục là phần chậm nhất: đo được 77 ms mỗi văn bản với 10 luồng CPU, nên 2.306 vector mất khoảng 3 phút, so với khoảng 2 phút khi KB có 280 đoạn (1.612 vector). Đây là ước lượng từ phép đo đó; App Runner cấp ít vCPU hơn nên sẽ lâu hơn. Trong lúc này `/health` vẫn trả 200 với trạng thái `starting`.
+- **Phần tốn nhất** của `/v1/predict` là mô phỏng "nếu thay đổi" (138 ms), giải thích đặc trưng (38 ms) và truy xuất (25 ms). Hồ sơ huyết áp cao chỉ mất 91 ms vì bỏ qua mô phỏng.
+- Khi bật Gemini, mỗi đánh giá thường mất 2–10 giây. Đây không phải kiểm thử tải.
 
-## 5. Chạy lại
+## 6. Giới hạn
+
+- Bộ câu hỏi nhỏ, do người làm dự án soạn, chưa có chuyên gia y khoa duyệt. Ngưỡng được chọn trên chính 28 câu có nhãn và một phần câu cụ thể, nên số liệu có thể lạc quan.
+- Chat không diễn giải con số người dùng nêu. Với "HbA1c của tôi là 6,1% có đáng lo không" (h29), nó trích ngưỡng chẩn đoán 6,5% và mục tiêu 7% mà không nói 6,1% thuộc khoảng tiền đái tháo đường.
+- Khi tài liệu không có điều được hỏi, 5/8 câu vẫn được trả lời bằng đoạn gần nhất mà không báo thiếu. Gõ không dấu một từ KB không có thì dễ bị đoán sai dấu và khó báo thiếu hơn.
+- Đoạn tiếng Anh được trích nguyên văn, nên người không đọc được tiếng Anh phải mở nguồn hoặc hỏi bác sĩ. Khi hỏi các chủ đề chỉ có nguồn tiếng Anh (trầm cảm, răng miệng, bàng quang), phần lớn câu trả lời là tiếng Anh.
+- Luật liều thuốc bỏ sót liều không có từ "liều"/"dose" và không có số lần kèm mg ("one tablet twice a day", "850 mg with breakfast"); đoạn như vậy phải loại bằng `exclude` khi thêm nguồn.
+- Bản dịch máy chưa có người rà soát. Nó chỉ ảnh hưởng đến việc tìm đoạn, không hiện ra cho người dùng.
+
+## 7. Chạy lại
 
 ```bash
 # Cần Neo4j đang chạy, đã có dữ liệu và biến môi trường từ .env
-python scripts/evaluate_retrieval.py --output logs/retrieval-eval.json
-python scripts/measure_latency.py --repeats 10 --output logs/latency.json
+python scripts/evaluate_retrieval.py --output docs/retrieval_eval.json
+python scripts/measure_latency.py --repeats 10 --output docs/latency.json
 ```

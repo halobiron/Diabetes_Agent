@@ -16,10 +16,11 @@ from tools.risk_classifier import classify_risk
 
 MIN_CHANGE = 0.001  # smaller than 0.1 percentage points is noise, not a scenario
 MIN_SWING = 0.02  # an unknown input must be able to move the estimate by 2 points to be asked
-WEIGHT_LOSS_FRACTION = 0.05  # giảm từ 5% cân nặng trở lên (Vinmec, WHO)
+WEIGHT_LOSS_FRACTION = 0.05  # mức thấp nhất trong mục tiêu giảm 5-10% của Bộ Y tế (QĐ 5481, 2020)
 
 # Yes/no inputs a patient can reasonably be asked about, by model feature.
 ASKABLE_FEATURES = (
+    "FamilyHistory",
     "PhysActivity",
     "Smoker",
     "HighChol",
@@ -58,23 +59,14 @@ def _supplied_equals(feature, value):
 
 
 def _lose_weight(row):
-    for name in ("BMI", "bmi"):
-        if name in row:
-            row[name] *= 1 - WEIGHT_LOSS_FRACTION
+    row["BMI"] *= 1 - WEIGHT_LOSS_FRACTION
 
 
 def _set(feature, value):
     def apply(row):
-        if feature in row:
-            row[feature] = value
+        row[feature] = value
 
     return apply
-
-
-def _lower_bp(row):
-    _set("HighBP", 0)(row)
-    if "bp" in row:
-        row["bp"] = min(row["bp"], HIGH_BP_SYSTOLIC_CUTOFF - 1)
 
 
 def _weight_label(patient):
@@ -87,9 +79,8 @@ SCENARIOS = (
     Scenario(
         "weight_loss",
         _weight_label,
-        ("ev-vinmec-chan-doan-dieu-tri-cf7a80ca", "ev-vinmec-tien-dtd-tien-trien-799a8df9"),
-        lambda patient, sim: patient["bmi"] >= 25
-        and any(name in sim.model.feature_names for name in ("BMI", "bmi")),
+        ("ev-moh-dtd-2020-e1c00c77", "ev-vinmec-tien-dtd-tien-trien-799a8df9"),
+        lambda patient, sim: "BMI" in sim.model.feature_names and patient["bmi"] >= 25,
         _lose_weight,
     ),
     Scenario(
@@ -112,10 +103,9 @@ SCENARIOS = (
             # The model only knows below / from this cut-off, so promise nothing about others.
             f"Đưa huyết áp tâm thu xuống dưới {HIGH_BP_SYSTOLIC_CUTOFF} mmHg (mốc mô hình phân biệt)"
         ),
-        ("ev-vinmec-theo-doi-tien-trien-55f59c22",),
-        lambda patient, sim: patient.get("high_bp") == 1
-        and any(name in sim.model.feature_names for name in ("HighBP", "bp")),
-        _lower_bp,
+        ("ev-hcdc-tai-nha-278320df",),
+        lambda patient, sim: "HighBP" in sim.model.feature_names and patient["high_bp"] == 1,
+        _set("HighBP", 0),
     ),
 )
 

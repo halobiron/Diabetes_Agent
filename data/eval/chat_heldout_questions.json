@@ -1,5 +1,5 @@
 {
-  "description": "Bộ câu hỏi kiểm tra độc lập cho chat: 40 câu do một agent riêng viết ngày 11/11/2026 mà không đọc mã nguồn, KB hay danh sách alias. Nhãn `factor` là yếu tố nguy cơ câu hỏi nhắc tới (id thực thể RiskFactor trong Neo4j), null nếu không có; `intent` là risk (hỏi ảnh hưởng/nguy cơ) hoặc action (hỏi nên làm gì). Alias trong KB được viết trước khi đọc bộ này và không được chỉnh theo nó. Dùng để đo việc nhận yếu tố nguy cơ (scripts/evaluate_retrieval.py) và cho lần chấm mù top 3 đoạn (docs/danh_gia_truy_xuat_va_do_tre.md, mục 3c).",
+  "description": "Bộ câu hỏi kiểm tra độc lập cho chat: 40 câu do một agent riêng viết ngày 11/11/2026 mà không đọc mã nguồn, KB hay danh sách alias. Nhãn `factor` là yếu tố nguy cơ câu hỏi nhắc tới (id thực thể RiskFactor trong Neo4j), null nếu không có; `intent` là risk (hỏi ảnh hưởng/nguy cơ) hoặc action (hỏi nên làm gì). Alias trong KB được viết trước khi đọc bộ này và không được chỉnh theo nó. Dùng để đo việc nhận yếu tố nguy cơ (scripts/evaluate_retrieval.py) và chấm câu trả lời (docs/danh_gia_truy_xuat_va_do_tre.md).",
   "questions": [
     {
       "id": "h01",

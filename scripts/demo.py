@@ -12,6 +12,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -25,12 +27,28 @@ CHAT_QUESTIONS = [
 
 PATIENTS = {
     "Hồ sơ nguy cơ cao": dict(
-        age=62, bmi=34, bp=150, high_chol=True, smoker=True, phys_activity=False,
-        general_health=4, diff_walk=True, heart_disease_or_attack=True, fruits=False, veggies=False,
+        age=62,
+        bmi=34,
+        bp=150,
+        high_chol=True,
+        smoker=True,
+        phys_activity=False,
+        general_health=4,
+        diff_walk=True,
+        heart_disease_or_attack=True,
+        fruits=False,
+        veggies=False,
     ),
     "Hồ sơ nguy cơ thấp": dict(
-        age=28, bmi=21, bp=112, high_chol=False, smoker=False, phys_activity=True,
-        general_health=1, fruits=True, veggies=True,
+        age=28,
+        bmi=21,
+        bp=112,
+        high_chol=False,
+        smoker=False,
+        phys_activity=True,
+        general_health=1,
+        fruits=True,
+        veggies=True,
     ),
 }
 
@@ -42,13 +60,7 @@ AGENT_NAMES = {
 
 
 def load_env():
-    env_file = ROOT / ".env"
-    if env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip())
-    os.environ.setdefault("NEO4J_URI", "bolt://localhost:7687")
+    load_dotenv(ROOT / ".env")
     os.environ["GEMINI_API_KEY"] = ""
 
 
@@ -60,8 +72,7 @@ def show_kb(agent):
     heading("PHẦN 1 - Cơ sở tri thức trong Neo4j")
     kb = agent.retriever.kb
     print(f"Nguồn KB: {agent.retriever.kb_source}")
-    if hasattr(kb, "stats"):
-        print("Số nút / quan hệ:", kb.stats())
+    print("Số nút / quan hệ:", kb.stats())
     print("\nYếu tố nguy cơ -> can thiệp/xét nghiệm -> đoạn bằng chứng:")
     seen = set()
     for row in kb.support_for_risk_factors(["BMI", "HighBP", "Smoker", "glucose"]):
@@ -70,7 +81,9 @@ def show_kb(agent):
             continue
         seen.add(key)
         print(f"  {row['factor_key']:<8} -> {row['support_name']:<40} ({row['evidence_id']})")
-    print("\nTrên trình duyệt http://localhost:7474 chạy: MATCH (n)-[r]->(m) RETURN n,r,m LIMIT 100")
+    print(
+        "\nTrên trình duyệt http://localhost:7474 chạy: MATCH (n)-[r]->(m) RETURN n,r,m LIMIT 100"
+    )
 
 
 def show_chat(agent):
@@ -95,8 +108,10 @@ def show_agents(agent):
     heading("PHẦN 3 - Hệ đa agent")
     for name, patient in PATIENTS.items():
         result = agent.run(patient)
-        print(f"\n{name}: xác suất {result['probability']:.1%}, mức {result['risk']}, "
-              f"hướng xử trí {result['safety']['escalation']}")
+        print(
+            f"\n{name}: xác suất {result['probability']:.1%}, mức {result['risk']}, "
+            f"hướng xử trí {result['safety']['escalation']}"
+        )
         print("  Vết theo agent:")
         for step in result["trace"]["steps"]:
             print(f"    {AGENT_NAMES[step['agent']]:<16} {step['component']:<18} {step['detail']}")

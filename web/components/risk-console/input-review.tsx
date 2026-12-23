@@ -5,7 +5,7 @@ import type { PredictionResult } from "@/types/healthcare";
 
 const GROUPS = [
   { step: "body", label: "số đo cơ thể và giới tính", fields: ["Sex"] },
-  { step: "history", label: "tiền sử bệnh", fields: ["HighChol", "CholCheck", "Stroke", "HeartDiseaseorAttack", "DiffWalk"] },
+  { step: "history", label: "tiền sử bệnh và gia đình", fields: ["HighChol", "CholCheck", "Stroke", "HeartDiseaseorAttack", "DiffWalk", "FamilyHistory"] },
   { step: "habits", label: "thói quen", fields: ["Smoker", "HvyAlcoholConsump", "PhysActivity", "Fruits", "Veggies"] },
   { step: "feel", label: "cảm nhận chung và thông tin bổ sung", fields: ["GenHlth", "MentHlth", "PhysHlth", "AnyHealthcare", "NoDocbcCost", "Education", "Income"] },
 ];

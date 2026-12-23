@@ -43,7 +43,7 @@ export function Assessment({ result, scales }: { result: PredictionResult; scale
 
   const tabs: TabMeta[] = [
     { id: "explain", label: "Vì sao", cast: "mo", intro: "Các yếu tố khiến mô hình ra kết quả này." },
-    ...(result.memory_context ? [{ id: "history" as const, label: "Lịch sử", cast: "nho" as const, intro: "Thói quen và chỉ số nào bạn đã đổi qua từng lần đánh giá. Mục nào không đổi thì tôi không nhắc lại." }] : []),
+    { id: "history", label: "Lịch sử", cast: "nho", intro: "Thói quen và chỉ số nào bạn đã đổi qua từng lần đánh giá. Mục nào không đổi thì tôi không nhắc lại." },
     { id: "evidence", label: "Bằng chứng", cast: "chung", count: evidence.length || undefined, intro: "Hướng dẫn y khoa sát với hồ sơ của bạn." },
     { id: "kb", label: "Tri thức", cast: "nho", intro: "Phần tô nổi là phần đã dùng cho hồ sơ của bạn." },
     { id: "safety", label: "An toàn", cast: "luat", alert: urgent, intro: danger ? "Có số đo cần chú ý, xem trước nhé." : "Số đo thực tế đối chiếu với luật an toàn." },
@@ -90,7 +90,7 @@ export function Assessment({ result, scales }: { result: PredictionResult; scale
             <span>
               Cả đội đã làm việc thế nào
               <span className="ml-2 font-normal text-muted">
-                {result.trace ? `${result.trace.steps.length} bước · ${result.trace.total_ms.toFixed(0)} ms` : ""}
+                {result.trace.steps.length} bước · {result.trace.total_ms.toFixed(0)} ms
               </span>
             </span>
             <ChevronDown aria-hidden="true" className="h-4 w-4 text-muted transition group-open:rotate-180" />
@@ -216,7 +216,7 @@ function ExplainTab({ result }: { result: PredictionResult }) {
       </div>
       <div className="min-w-0">
         <h3 className="text-sm font-bold">Nguy cơ của bạn đến từ đâu</h3>
-        <Drivers features={features} trail={result.evidence_trail ?? []} />
+        <Drivers features={features} trail={result.evidence_trail} />
         <p className="mt-3 text-xs text-muted">
           Phương pháp: {METHOD_LABELS[result.feature_explanation.method] ?? result.feature_explanation.method}.
         </p>
@@ -226,7 +226,7 @@ function ExplainTab({ result }: { result: PredictionResult }) {
 }
 
 function EvidenceTab({ evidence, note, result }: { evidence: EvidenceItem[]; note: string; result: PredictionResult }) {
-  const unavailable = result.degraded?.some((item) => item.component === "retriever");
+  const unavailable = result.degraded.some((item) => item.component === "retriever");
   return (
     <div className="space-y-5">
       {evidence.length > 0 ? (
@@ -236,11 +236,9 @@ function EvidenceTab({ evidence, note, result }: { evidence: EvidenceItem[]; not
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-onAccent" style={{ background: CAST.chung.ink }}>{item.n}</span>
               <div className="min-w-0 [overflow-wrap:anywhere]">
                 <Markdown className="text-sm leading-6">{item.citation.text}</Markdown>
-                {item.citation.source_title ? (
-                  <p className="mt-1 text-xs leading-5 text-muted">
-                    <CitationLink citation={item.citation} />
-                  </p>
-                ) : null}
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  <CitationLink citation={item.citation} />
+                </p>
               </div>
             </li>
           ))}
@@ -252,7 +250,7 @@ function EvidenceTab({ evidence, note, result }: { evidence: EvidenceItem[]; not
         </div>
       )}
       {note ? <Markdown className="text-xs leading-5 text-muted">{note}</Markdown> : null}
-      {!note && evidence.length > 0 && result.trace?.evidence_status === "limited" ? (
+      {!note && evidence.length > 0 && result.trace.evidence_status === "limited" ? (
         <p className="text-xs leading-5 text-muted">Bằng chứng hỗ trợ còn hạn chế; cần xác nhận với bác sĩ.</p>
       ) : null}
     </div>
@@ -282,7 +280,7 @@ function Drivers({ features, trail }: { features: PredictionResult["feature_expl
           const row = (
             <div className="grid grid-cols-[minmax(0,8rem)_1fr_1rem] items-center gap-3 py-2">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold">{featureLabel(f.feature)}</div>
+                <div className="text-sm font-semibold">{featureLabel(f.feature)}</div>
                 <div className="truncate text-xs text-muted">{formatFeatureValue(f.feature, f.value)}</div>
               </div>
               <div className="relative h-5" role="img" aria-label={`${featureLabel(f.feature)}: ${up ? "tăng" : "giảm"} nguy cơ ${Math.abs(f.impact).toFixed(3)}`}>

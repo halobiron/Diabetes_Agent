@@ -1,0 +1,143 @@
+{
+  "development": {
+    "people": 14778,
+    "with_diabetes": 2436,
+    "undiagnosed": 441,
+    "group_cases": {
+      "under_40": 175,
+      "from_65": 1005,
+      "bmi_under_25": 331,
+      "asian": 267,
+      "undiagnosed": 441
+    },
+    "current": {
+      "roc_auc": 0.8358,
+      "average_precision": 0.396,
+      "recall": 0.7071,
+      "precision": 0.326,
+      "flagged": 0.2658,
+      "high_level": 0.0425,
+      "mean_probability": 0.1035,
+      "observed_rate": 0.1226,
+      "recall_by_group": {
+        "under_40": 0.2041,
+        "from_65": 0.8734,
+        "bmi_under_25": 0.4127,
+        "asian": 0.4768,
+        "undiagnosed": 0.5782
+      }
+    },
+    "adjusted": {
+      "roc_auc": 0.8532,
+      "average_precision": 0.4428,
+      "recall": 0.8007,
+      "precision": 0.3023,
+      "flagged": 0.3247,
+      "high_level": 0.0874,
+      "mean_probability": 0.1228,
+      "observed_rate": 0.1226,
+      "recall_by_group": {
+        "under_40": 0.4231,
+        "from_65": 0.9127,
+        "bmi_under_25": 0.5519,
+        "asian": 0.634,
+        "undiagnosed": 0.6728
+      }
+    },
+    "adjusted_family_unanswered": {
+      "roc_auc": 0.8355,
+      "average_precision": 0.3951,
+      "recall": 0.8117,
+      "precision": 0.2833,
+      "flagged": 0.3512,
+      "high_level": 0.0779,
+      "mean_probability": 0.1226,
+      "observed_rate": 0.1226,
+      "recall_by_group": {
+        "under_40": 0.3795,
+        "from_65": 0.9492,
+        "bmi_under_25": 0.5927,
+        "asian": 0.6224,
+        "undiagnosed": 0.697
+      }
+    },
+    "auc_gain_95": [
+      0.0132,
+      0.0217
+    ]
+  },
+  "final_test": {
+    "people": 7167,
+    "with_diabetes": 1364,
+    "undiagnosed": 247,
+    "group_cases": {
+      "under_40": 75,
+      "from_65": 591,
+      "bmi_under_25": 160,
+      "asian": 152,
+      "undiagnosed": 247
+    },
+    "current": {
+      "roc_auc": 0.8263,
+      "average_precision": 0.4194,
+      "recall": 0.7355,
+      "precision": 0.3494,
+      "flagged": 0.2962,
+      "high_level": 0.042,
+      "mean_probability": 0.1105,
+      "observed_rate": 0.1407,
+      "recall_by_group": {
+        "under_40": 0.1992,
+        "from_65": 0.9058,
+        "bmi_under_25": 0.3772,
+        "asian": 0.4591,
+        "undiagnosed": 0.6077
+      }
+    },
+    "adjusted": {
+      "roc_auc": 0.8473,
+      "average_precision": 0.465,
+      "recall": 0.825,
+      "precision": 0.3207,
+      "flagged": 0.362,
+      "high_level": 0.1127,
+      "mean_probability": 0.137,
+      "observed_rate": 0.1407,
+      "recall_by_group": {
+        "under_40": 0.3947,
+        "from_65": 0.9181,
+        "bmi_under_25": 0.6417,
+        "asian": 0.6074,
+        "undiagnosed": 0.7268
+      }
+    },
+    "adjusted_family_unanswered": {
+      "roc_auc": 0.8263,
+      "average_precision": 0.4194,
+      "recall": 0.8067,
+      "precision": 0.3009,
+      "flagged": 0.3773,
+      "high_level": 0.0821,
+      "mean_probability": 0.1309,
+      "observed_rate": 0.1407,
+      "recall_by_group": {
+        "under_40": 0.3071,
+        "from_65": 0.9471,
+        "bmi_under_25": 0.5745,
+        "asian": 0.5704,
+        "undiagnosed": 0.7014
+      }
+    },
+    "auc_gain_95": [
+      0.014,
+      0.0282
+    ],
+    "acceptance": {
+      "auc_higher": true,
+      "recall": true,
+      "calibration": true,
+      "no_group_worse": true,
+      "accepted": true
+    }
+  }
+}

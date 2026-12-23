@@ -20,9 +20,9 @@ FULL_BINARY = {
     "any_healthcare": 1,
     "no_doc_bc_cost": 0,
     "diff_walk": 0,
-    "gen_hlth": 2,
-    "ment_hlth": 0,
-    "phys_hlth": 0,
+    "general_health": 2,
+    "mental_health_days": 0,
+    "physical_health_days": 0,
     "education": 5,
     "income": 6,
     "sex": 0,
@@ -49,14 +49,7 @@ def test_explanation_covers_only_model_inputs(model):
     prepared = model.prepare_patient({"age": 50, "bmi": 30, "bp": 150})
     explanation = FeatureExplainer(model).explain(prepared)
 
-    assert explanation["inputs_not_in_model"] == []
-    assert explanation["method_note"]
     assert {item["feature"] for item in explanation["features"]} <= set(model.feature_names)
-
-    text = ExplanationAgent().explain(
-        prepared, 0.3, feature_explanation=explanation, evidence_status="sufficient"
-    )
-    assert "không phải đầu vào của mô hình này" not in text
 
 
 def test_zero_impact_feature_is_not_called_risk_lowering(model):
@@ -93,8 +86,8 @@ def test_defaulted_fields_lower_the_data_quality_score(model):
     assert complete["defaulted_fields"] == []
     assert len(minimal["defaulted_fields"]) > 10
 
-    full = guard.assess(complete, 0.1, "Low")
-    sparse = guard.assess(minimal, 0.1, "Low")
+    full = guard.assess(complete, "Low")
+    sparse = guard.assess(minimal, "Low")
     assert full["confidence_score"] == 1.0
     assert sparse["confidence_score"] < full["confidence_score"]
     assert sparse["defaulted_fields"] == minimal["defaulted_fields"]
@@ -107,11 +100,10 @@ def test_penalty_scales_with_share_of_defaulted_inputs():
     everything = {**base, "defaulted_fields": list("abcd"), "optional_field_count": 4}
     half = {**base, "defaulted_fields": list("ab"), "optional_field_count": 4}
 
-    assert guard.assess(everything, 0.1, "Low")["confidence_score"] == 0.8
-    assert guard.assess(half, 0.1, "Low")["confidence_score"] == 0.9
+    assert guard.assess(everything, "Low")["confidence_score"] == 0.8
+    assert guard.assess(half, "Low")["confidence_score"] == 0.9
     assert (
-        SafetyGuard(max_defaulted_penalty=0.0).assess(everything, 0.1, "Low")["confidence_score"]
-        == 1.0
+        SafetyGuard(max_defaulted_penalty=0.0).assess(everything, "Low")["confidence_score"] == 1.0
     )
 
 

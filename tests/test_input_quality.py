@@ -5,7 +5,7 @@ from tools.safety import SafetyGuard
 
 def assess(**overrides):
     patient = {"bp": 130, "bmi": 28.5}
-    return SafetyGuard().assess({**patient, **overrides}, 0.1, "Low")
+    return SafetyGuard().assess({**patient, **overrides}, "Low")
 
 
 def test_normal_input_does_not_request_confirmation():
@@ -19,9 +19,7 @@ def test_75_points_explains_both_measurement_deductions(bp, bmi):
     result = assess(bp=bp, bmi=bmi)
     assert result["confidence_score"] == 0.75
     reasons = result["confidence_reasons"]
-    assert {r["code"] for r in reasons} == {
-        "bp_outside_check_range", "bmi_outside_check_range"
-    }
+    assert {r["code"] for r in reasons} == {"bp_outside_check_range", "bmi_outside_check_range"}
     assert sum(r["penalty"] for r in reasons) == pytest.approx(0.25)
     assert str(bp) in reasons[0]["message"]
     assert str(bmi) in reasons[1]["message"]
@@ -44,9 +42,7 @@ def test_mixed_reasons_reconcile_with_score_and_keep_safety_alerts():
 
 def test_custom_default_penalty_still_matches_explanation():
     result = SafetyGuard(max_defaulted_penalty=0.4).assess(
-        {"bp": 130, "bmi": 28.5,
-         "defaulted_fields": ["Smoker"], "optional_field_count": 2},
-        0.1,
+        {"bp": 130, "bmi": 28.5, "defaulted_fields": ["Smoker"], "optional_field_count": 2},
         "Low",
     )
     assert result["confidence_score"] == 0.8

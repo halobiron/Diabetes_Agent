@@ -36,7 +36,13 @@ class ExplanationAgent:
     ):
         if self.client is None:
             return self._fallback_explanation(
-                patient_data, prob, feature_explanation, memory_context, safety, evidence_status, risk
+                patient_data,
+                prob,
+                feature_explanation,
+                memory_context,
+                safety,
+                evidence_status,
+                risk,
             )
 
         prompt = f"""
@@ -64,7 +70,13 @@ class ExplanationAgent:
             return f"**{urgent}**\n\n{text}" if urgent else text
         except Exception:
             fallback = self._fallback_explanation(
-                patient_data, prob, feature_explanation, memory_context, safety, evidence_status, risk
+                patient_data,
+                prob,
+                feature_explanation,
+                memory_context,
+                safety,
+                evidence_status,
+                risk,
             )
             return f"{fallback} Không thể tạo giải thích bằng LLM; đang dùng nội dung dự phòng."
 

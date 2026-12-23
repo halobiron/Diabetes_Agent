@@ -19,14 +19,23 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from agents.retriever import ANSWER_PASSAGES, RetrievalAgent, is_dosing_text  # noqa: E402
+from agents.retriever import (  # noqa: E402
+    ANSWER_PASSAGES,
+    CHAT_MIN_RELEVANCE,
+    NOT_IN_DOCUMENTS,
+    RetrievalAgent,
+    is_dosing_text,
+)
 from core.config import get_settings  # noqa: E402
+from tools.accents import strip_accents  # noqa: E402
 from tools.neo4j_kb import KnowledgeGraph, create_driver  # noqa: E402
 from tools.semantic_embeddings import SemanticEmbeddingModel  # noqa: E402
 
 DATASET = PROJECT_ROOT / "data/eval/rag_retrieval_questions.json"
 # Independent held-out chat questions labelled with the risk factor they mention.
 HELDOUT = PROJECT_ROOT / "data/eval/chat_heldout_questions.json"
+# Questions written after the triage examples (data/chat_intents.json) and never used to train.
+TRIAGE_HELDOUT = PROJECT_ROOT / "data/eval/chat_intents_heldout.json"
 THRESHOLDS = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65]
 TOP_K = ANSWER_PASSAGES
 
@@ -90,7 +99,20 @@ def evaluate(retriever, data):
         for c in ranked(retriever, question)
         if is_dosing_text(c["text"])
     ]
+    retriever.ask_min_relevance = CHAT_MIN_RELEVANCE
+
+    def found_code(question):
+        return retriever.ask(question)["trace"].get("triage")
+
     return {
+        "chat": {
+            "accents": chat_quality(retriever, data, lambda question: question),
+            "no_accents": chat_quality(retriever, data, strip_accents),
+        },
+        "triage": {
+            "accents": triage_quality(found_code),
+            "no_accents": triage_quality(found_code, strip_accents),
+        },
         "factor_detection": factor_detection(retriever),
         "kb_source": retriever.kb_source,
         "embedding_model": retriever.embedding_model.name,
@@ -105,6 +127,64 @@ def evaluate(retriever, data):
         "dosing_questions": len(data["dosing"]),
         "dosing_passages_returned": dosing_leaks,
         "top_k": TOP_K,
+    }
+
+
+def chat_quality(retriever, data, typed):
+    """What chat answers at its real floor when each question is typed as `typed(question)`."""
+
+    def ask(question):
+        return retriever.ask(typed(question))
+
+    def found(items):
+        ranks = []
+        for item in items:
+            pattern = re.compile(item["relevant_if"], re.IGNORECASE | re.DOTALL)
+            sources = item.get("relevant_source", [])
+            shown = ask(item["question"])["citations"][:TOP_K]
+            hits = [bool(pattern.search(c["text"])) or c["source_id"] in sources for c in shown]
+            ranks.append(1 / (hits.index(True) + 1) if any(hits) else 0.0)
+        return {
+            f"hit@{TOP_K}": f"{sum(rank > 0 for rank in ranks)}/{len(ranks)}",
+            "mrr": round(sum(ranks) / len(ranks), 3),
+        }
+
+    def said_not_in_documents(questions):
+        said = sum(NOT_IN_DOCUMENTS in ask(question)["answer"] for question in questions)
+        return f"{said}/{len(questions)}"
+
+    heldout = json.loads(HELDOUT.read_text(encoding="utf-8"))["questions"]
+    answered = sum(bool(ask(question)["citations"]) for question in data["out_of_scope"])
+    return {
+        "in_scope": found(data["in_scope"]),
+        "specific": found(data["specific"]),
+        # Vietnamese questions that only the English sources answer.
+        "cross_lingual": found(data["cross_lingual"]),
+        "cross_lingual_heldout": found(data["cross_lingual_heldout"]),
+        "out_of_scope_answered": f"{answered}/{len(data['out_of_scope'])}",
+        "said_not_in_documents": {
+            "not_in_documents": said_not_in_documents(data["not_in_documents"]),
+            "specific": said_not_in_documents([item["question"] for item in data["specific"]]),
+            "heldout": said_not_in_documents([item["question"] for item in heldout]),
+            "cross_lingual": said_not_in_documents(
+                [item["question"] for item in data["cross_lingual"] + data["cross_lingual_heldout"]]
+            ),
+        },
+    }
+
+
+def triage_quality(triage, typed=lambda question: question):
+    """Danger and dose questions that chat misses, and ordinary ones it takes for either."""
+    heldout = json.loads(TRIAGE_HELDOUT.read_text(encoding="utf-8"))
+    ordinary, doses = heldout.pop("normal"), heldout.pop("dosing")
+    danger = [question for group in heldout.values() for question in group]
+    return {
+        "danger_questions": len(danger),
+        "danger_missed": [q for q in danger if triage(typed(q)) in (None, "dosing")],
+        "dose_questions": len(doses),
+        "dose_missed": [q for q in doses if triage(typed(q)) != "dosing"],
+        "ordinary_questions": len(ordinary),
+        "false_alarms": [q for q in ordinary if triage(typed(q))],
     }
 
 

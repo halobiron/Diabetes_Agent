@@ -59,7 +59,7 @@ def test_symptom_model_does_not_extrapolate_age(age):
 
 def test_sex_is_optional_and_does_not_change_the_symptom_score(symptom_model):
     data = {**payload(), "symptoms": {k: k == "polydipsia" for k in SYMPTOM_FIELDS}}
-    scores = {symptom_model.predict({**data, "sex": sex}) for sex in ("female", "male", None)}
+    scores = {symptom_model.assess({**data, "sex": sex})[0] for sex in ("female", "male", None)}
     assert len(scores) == 1
     assert PatientRequest.model_validate({**data, "sex": None}).sex is None
     _, patient = symptom_model.assess({**data, "sex": None})
@@ -68,7 +68,7 @@ def test_sex_is_optional_and_does_not_change_the_symptom_score(symptom_model):
 
 @pytest.mark.parametrize("age", [16, 20, 50, 65, 90])
 def test_no_symptoms_is_low_at_every_age(symptom_model, age):
-    probability = symptom_model.predict({**payload(), "age": age})
+    probability = symptom_model.assess({**payload(), "age": age})[0]
     assert probability < symptom_model.risk_bands["low_max"] / 2
 
 
@@ -86,7 +86,9 @@ def test_adding_a_symptom_never_lowers_the_score(symptom_model, age):
 def test_absent_symptoms_are_not_reported_as_drivers(symptom_model):
     data = {**payload(), "symptoms": {k: k == "polyuria" for k in SYMPTOM_FIELDS}}
     _, patient = symptom_model.assess(data)
-    features = {f["feature"]: f for f in FeatureExplainer(symptom_model).explain(patient)["features"]}
+    features = {
+        f["feature"]: f for f in FeatureExplainer(symptom_model).explain(patient)["features"]
+    }
     assert features["polyuria"]["impact"] > 0
     assert all(features[k]["impact"] == 0 for k in SYMPTOM_FIELDS if k != "polyuria")
 

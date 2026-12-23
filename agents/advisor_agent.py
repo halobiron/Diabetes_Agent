@@ -16,8 +16,6 @@ class AdvisorAgent:
 
     def retrieve(self, patient, risk, feature_explanation, log, broaden=False, previous=()):
         """Evidence search; if it fails, keep the `previous` passages instead of losing them."""
-        if self.retriever is None:
-            return list(previous)
         return log.guard(
             "retriever",
             lambda: self.retriever.retrieve(patient, risk, feature_explanation, broaden=broaden),

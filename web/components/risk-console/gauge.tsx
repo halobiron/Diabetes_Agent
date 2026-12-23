@@ -24,7 +24,7 @@ function prefersReducedMotion() {
 }
 
 /** Đếm từ 0 lên `target` trong ~0,9 giây; tôn trọng prefers-reduced-motion. */
-export function useCountUp(target: number, ms = 900) {
+function useCountUp(target: number, ms = 900) {
   const [value, setValue] = useState(0);
   useEffect(() => {
     if (prefersReducedMotion()) {

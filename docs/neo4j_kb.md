@@ -2,7 +2,7 @@
 
 Neo4j là nguồn sự thật của tri thức; `artifacts/kb_diabet.cypher` là bản seed trong Git (CI nạp file này). Ứng dụng, đánh giá RAG, kiểm thử tích hợp và báo cáo truy vấn dữ liệu trong Neo4j.
 
-KB gồm: nguồn trong [data/corpus/sources.json](../data/corpus/sources.json) (web + PDF tiếng Việt và tiếng Anh: Bộ Y tế, Vinmec, WHO), các đoạn bằng chứng tự động trích và chia đoạn, và thực thể/quan hệ tuyển chọn thủ công lưu trong Neo4j. Mỗi quan hệ mang `evidence_ids` trỏ tới đoạn bằng chứng.
+KB gồm: nguồn trong [data/corpus/sources.json](../data/corpus/sources.json) (web + PDF tiếng Việt và tiếng Anh: Bộ Y tế, Vinmec, WHO, CDC, NIDDK), các đoạn bằng chứng tự động trích và chia đoạn, và thực thể/quan hệ tuyển chọn thủ công lưu trong Neo4j. Mỗi quan hệ mang `evidence_ids` trỏ tới đoạn bằng chứng.
 
 ID đoạn bằng chứng ổn định theo nội dung: `ev-<nguồn>-<8 ký tự sha256 của văn bản đã chuẩn hóa khoảng trắng>` (`evidence_id` trong [tools/neo4j_kb.py](../tools/neo4j_kb.py)). Trang nguồn thêm hoặc bớt đoạn khác không làm đổi ID của đoạn còn nguyên.
 
@@ -16,7 +16,7 @@ ID đoạn bằng chứng ổn định theo nội dung: `ev-<nguồn>-<8 ký t�
 
 Quan hệ giữa các thực thể: `INCREASES_RISK_OF`, `DIAGNOSES`, `REDUCES_RISK_OF`, `ADDRESSES` (can thiệp → yếu tố nguy cơ), `SHOULD_TEST_WITH`. Mỗi quan hệ mang `evidence_ids`; mỗi `Evidence` có `(:Evidence)-[:FROM]->(:Source)`. Nhờ vậy mọi khẳng định truy vấn ra đều đi kèm trích dẫn.
 
-Nguồn gồm Quy trình lâm sàng ĐTĐ típ 2 của Bộ Y tế (QĐ 3798/QĐ-BYT, 2017), WHO Diabetes fact sheet và 10 bài của Vinmec. Văn bản Bộ Y tế 2017 đã được QĐ 5481/QĐ-BYT (2020) thay thế nên cần đối chiếu ngưỡng khi trích dẫn. Nội dung bằng chứng là văn bản trích nguyên từ các tài liệu này (đã lọc quảng cáo), riêng Vinmec là trang truyền thông bệnh viện; cần người có chuyên môn rà soát trước khi dùng ngoài mục đích học tập.
+Có 33 nguồn: hai hướng dẫn năm 2020 của Bộ Y tế (QĐ 5481, QĐ 3087), cẩm nang của HCDC, WHO, 4 tờ thông tin tiếng Việt của NDSS (Úc), 6 bài của Vinmec và 13 bài của các bệnh viện khác và báo Sức khỏe & Đời sống, 1 trang tiếng Anh của CDC (sức khỏe tinh thần) và 5 trang tiếng Anh của NIDDK (răng miệng, mắt, thận, bàng quang, lối sống). Đoạn tiếng Anh có thêm `section_vi` và `text_vi`: bản dịch máy chỉ để tìm kiếm, không bao giờ hiện cho người dùng. Nội dung bằng chứng là văn bản trích nguyên từ các tài liệu này (đã lọc quảng cáo, liều thuốc và phác đồ), riêng các bài của bệnh viện là trang truyền thông; cần người có chuyên môn rà soát trước khi dùng ngoài mục đích học tập.
 
 ### Ngưỡng BMI đã chốt
 
@@ -24,7 +24,7 @@ Các con số 23 / 25 / 35 trong nguồn không mâu thuẫn, chúng nói về n
 
 | Ngưỡng | Ý nghĩa | Nguồn |
 |---|---|---|
-| BMI ≥ 23 | Ngưỡng sàng lọc đái tháo đường típ 2 cho người Việt; dùng làm yếu tố nguy cơ trong KB | Bộ Y tế QĐ 3798/QĐ-BYT (2017); WHO Asia-Pacific (thừa cân 23–24,9) |
+| BMI ≥ 23 | Ngưỡng sàng lọc đái tháo đường típ 2 cho người Việt; dùng làm yếu tố nguy cơ trong KB | Bộ Y tế QĐ 5481/QĐ-BYT (2020); WHO Asia-Pacific (thừa cân 23–24,9) |
 | BMI ≥ 25 | Béo phì độ I theo chuẩn châu Á; cũng là ngưỡng thừa cân theo CDC/WHO chung | WHO Asia-Pacific 2000; CDC |
 | BMI ≥ 30 | Béo phì theo CDC/WHO chung; béo phì độ II theo chuẩn châu Á | CDC; WHO Asia-Pacific |
 | BMI > 35 | Béo phì nặng (độ II/III quốc tế); Vinmec chỉ nói nguy cơ rất cao, không phải ngưỡng sàng lọc | Vinmec |
@@ -82,13 +82,7 @@ Sau khi sửa tri thức hoặc thu thập lại, chạy công cụ này rồi c
 
 ## Truy vấn từ code
 
-Đã xác minh trên Neo4j thật `2026.10.1` trong Docker ngày 03/11/2026:
-nạp được 46 nút, 56 quan hệ; truy xuất 21 bằng chứng; luồng API + web dùng
-`KnowledgeGraph` đạt 26/26 ca demo. Xem [kết quả xác minh](neo4j_verification.json)
-và [cách kiểm tra lại](kiem_thu_va_demo.md). Đây là kết quả trên phiên bản đã
-chạy; cấu hình Compose vẫn khai báo `neo4j:5-community`.
-
-**Lưu ý số liệu:** lần xác minh ngày 03/11/2026 (46 nút, 56 quan hệ, 21 bằng chứng) được thực hiện trên bản KB cũ. Bản KB hiện tại (corpus-2026-12-01) có 20 thực thể, 35 quan hệ, 148 đoạn bằng chứng và 12 nguồn, nên các con số trên không còn đúng với KB hiện tại. Ngày 01/12/2026 KB hiện tại đã được nạp lại vào Neo4j: **180 nút, 183 quan hệ, 148 đoạn bằng chứng**; demo `--require-neo4j` (không gồm web) đạt 16/16 ca. Xem [neo4j_verification.json](neo4j_verification.json) và [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md).
+KB hiện tại (`corpus-2026-12-23`): 20 thực thể, 35 quan hệ nghiệp vụ, 373 đoạn bằng chứng, 33 nguồn; trong Neo4j là 426 nút và 408 quan hệ. Demo `--require-neo4j` đạt 16/16 ca, xem [kết quả xác minh](neo4j_verification.json) và [cách kiểm tra lại](kiem_thu_va_demo.md).
 
 `tools/neo4j_kb.py` → `KnowledgeGraph`:
 

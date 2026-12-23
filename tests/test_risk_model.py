@@ -1,38 +1,14 @@
 import pandas as pd
+import pytest
 from joblib import dump
 from sklearn.linear_model import LogisticRegression
 
 from models.risk_model import RiskModel
 
 
-def _training_df():
-    return pd.DataFrame(
-        [
-            {"age": 30, "height_cm": 175, "weight_kg": 70, "bp": 118, "target": 0},
-            {"age": 62, "height_cm": 165, "weight_kg": 88, "bp": 160, "target": 1},
-            {"age": 48, "height_cm": 170, "weight_kg": 82, "bp": 138, "target": 1},
-            {"age": 34, "height_cm": 180, "weight_kg": 72, "bp": 122, "target": 0},
-        ]
-    )
-
-
 def test_calculate_bmi():
     bmi = RiskModel.calculate_bmi(175, 70)
     assert round(bmi, 1) == 22.9
-
-
-def test_assess_with_bmi_and_null_height_weight():
-    model = RiskModel()
-    model.train(_training_df())
-
-    prob, patient = model.assess(
-        {"age": 52, "bp": 140, "bmi": 30, "height_cm": None, "weight_kg": None}
-    )
-
-    assert 0 <= prob <= 1
-    assert patient["bmi"] == 30
-    assert patient["height_cm"] is None
-    assert patient["weight_kg"] is None
 
 
 def test_load_brfss_artifact_derives_features(tmp_path):
@@ -81,3 +57,15 @@ def test_load_brfss_artifact_derives_features(tmp_path):
     assert patient["age_bucket"] == 7
     assert patient["sex"] == 1
     assert model.artifact_metadata["selected_model"] == "test_logistic_regression"
+
+    prob, patient = model.assess(
+        {"age": 52, "bp": 140, "bmi": 30, "height_cm": None, "weight_kg": None}
+    )
+    assert 0 <= prob <= 1
+    assert patient["bmi"] == 30
+    assert patient["height_cm"] is None and patient["weight_kg"] is None
+
+
+def test_missing_measurements_are_named():
+    with pytest.raises(ValueError, match="bp, bmi"):
+        RiskModel().prepare_patient({"age": 52, "height_cm": 170})

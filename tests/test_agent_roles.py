@@ -63,7 +63,7 @@ def test_diagnosis_agent_propagates_model_failure():
             raise RuntimeError("Model unavailable")
 
     with pytest.raises(RuntimeError):
-        DiagnosisAgent(Down()).diagnose({"age": 50}, RunLog())
+        DiagnosisAgent(Down(), FakeExplainer()).diagnose({"age": 50}, RunLog())
 
 
 def test_advisor_agent_retrieves_and_keeps_previous_evidence_on_failure():
@@ -74,12 +74,6 @@ def test_advisor_agent_retrieves_and_keeps_previous_evidence_on_failure():
     failing = AdvisorAgent(FakeRetriever(fail=True), None, None)
     assert failing.retrieve({}, "High", {}, log, previous=[PASSAGE]) == [PASSAGE]
     assert [item["component"] for item in log.degraded] == ["retriever"]
-
-
-def test_advisor_agent_without_retriever_returns_previous():
-    assert AdvisorAgent(None, None, None).retrieve({}, "Low", {}, RunLog(), previous=[PASSAGE]) == [
-        PASSAGE
-    ]
 
 
 def test_trace_steps_name_the_owning_agent():

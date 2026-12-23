@@ -4,27 +4,29 @@ Tài liệu này dùng để trả lời câu hỏi "RAG và KB liên quan với
 
 ## 1. KB chứa gì
 
-KB được xây từ 12 tài liệu y khoa tiếng Việt (Quyết định 3798/QĐ-BYT của Bộ Y tế, bản tóm tắt của WHO, 10 bài của Vinmec).
+KB được xây từ 33 tài liệu y khoa: hai hướng dẫn năm 2020 của Bộ Y tế (QĐ 5481 về ĐTĐ típ 2, QĐ 3087 về tiền ĐTĐ), cẩm nang của HCDC, bản tóm tắt của WHO (tiếng Anh), 4 tờ thông tin tiếng Việt của NDSS (Úc), 6 bài của Vinmec và 13 bài của các bệnh viện khác và báo Sức khỏe & Đời sống (ăn uống, thai kỳ, bàn chân, insulin, vắc xin, đi máy bay), 1 trang tiếng Anh của CDC về sức khỏe tinh thần và 5 trang tiếng Anh của NIDDK (răng miệng, mắt, thận, bàng quang, lối sống).
 
 | Thành phần | Số lượng | Lưu ở đâu | Vai trò |
 |---|---|---|---|
-| Đoạn bằng chứng (`Evidence`) | 148 | Neo4j (vector giữ trong bộ nhớ) | Văn bản gốc để trích dẫn |
+| Đoạn bằng chứng (`Evidence`) | 373 | Neo4j (vector giữ trong bộ nhớ) | Văn bản gốc để trích dẫn |
 | Thực thể (`Entity`) | 20 | Neo4j | Bệnh, yếu tố nguy cơ, xét nghiệm, can thiệp |
 | Quan hệ | 35 | Neo4j | Nối thực thể với nhau, mỗi quan hệ trỏ về đoạn bằng chứng |
-| Nguồn (`Source`) | 12 | Neo4j | Tên, nhà xuất bản, năm, đường dẫn |
+| Nguồn (`Source`) | 33 | Neo4j | Tên, nhà xuất bản, năm, đường dẫn |
 
 Hai nơi lưu có hai việc khác nhau:
-- **Chỉ mục vector trong bộ nhớ:** 148 vector bge-m3 dựng lúc khởi động (dưới 1 giây trên GPU), tìm đoạn văn có nghĩa gần với câu hỏi bằng một phép nhân ma trận.
-- **Nguồn web, PDF và đa ngôn ngữ:** đoạn từ web và từ PDF (đã xuất từ web hoặc văn bản hành chính) cùng nằm trong một chỉ mục; bge-m3 là mô hình đa ngôn ngữ nên câu hỏi tiếng Việt vẫn tìm được đoạn tiếng Anh của WHO. Mỗi nguồn lưu `lang`; đoạn không phải tiếng Việt được đánh dấu "(nguồn tiếng Anh)" trong câu trả lời và bằng nhãn EN ở giao diện, nội dung không được dịch.
+- **Chỉ mục vector trong bộ nhớ:** 373 vector bge-m3 cho các đoạn; chat dùng thêm 1.264 vector cho từng cặp câu của đoạn tiếng Việt và 669 vector cho bản dịch của đoạn tiếng Anh, dựng lúc khởi động, tìm đoạn văn có nghĩa gần với câu hỏi bằng một phép nhân ma trận.
+- **Nguồn web, PDF và đa ngôn ngữ:** đoạn từ web và từ PDF (Bộ Y tế, HCDC, NDSS) cùng nằm trong một chỉ mục; bge-m3 là mô hình đa ngôn ngữ nhưng chấm đoạn khác ngôn ngữ với câu hỏi thấp hơn khoảng 0,046 điểm. Vì vậy lúc thu thập, mỗi đoạn tiếng Anh được dịch máy sang tiếng Việt (`VietAI/envit5-translation`) và chat tìm trên cả hai bản. Mỗi nguồn lưu `lang`; đoạn không phải tiếng Việt được đánh dấu "(nguồn tiếng Anh)" trong câu trả lời và bằng nhãn EN ở giao diện. Người dùng luôn thấy nguyên văn, không thấy bản dịch máy, vì bản dịch có thể sai.
 - **Neo4j (đồ thị):** cho biết yếu tố nguy cơ nào dẫn tới can thiệp hay xét nghiệm nào, và đoạn bằng chứng nào chứng minh quan hệ đó.
 
 ## 2. Luồng truy xuất
 
 ```
 Câu hỏi
-  │ 1. nhúng bằng BAAI/bge-m3 (GPU: fp16, ~19 ms cả lượt hỏi)
+  │ 0. câu không dấu: khôi phục dấu theo từ và cặp từ trong KB (chỉ chat)
+  │ 1. nhúng bằng BAAI/bge-m3 (GPU: fp16)
   ▼
-Ma trận vector: độ tương đồng cosine với 148 đoạn
+Ma trận vector: độ tương đồng cosine với 373 đoạn; ở chat, lấy điểm cao hơn
+giữa cả đoạn và cặp câu khớp nhất trong đoạn
   │ 2. bỏ đoạn có điểm < 0.55 (chat; luồng bệnh nhân 0.5)
   ▼
 Đoạn còn lại ──────────────┐
@@ -36,18 +38,24 @@ Ma trận vector: độ tương đồng cosine với 148 đoạn
   │                         yếu tố ← can thiệp/xét nghiệm
   │                         (dùng cả hai loại liên kết)
   ▼                        ▼
-4. đoạn có liên kết đồ thị được cộng 0.03 điểm
+4. đoạn có liên kết đồ thị được cộng 0.03 điểm; đoạn chung với câu hỏi
+   một từ hiếm (có trong tối đa 5 đoạn) được cộng 0.05; đoạn tiếng Việt
+   được cộng 0.03 vì người đọc hiểu trực tiếp
   ▼
 5. xếp theo điểm cuối, lấy tối đa 5 đoạn
   ▼
 6. ghép câu trả lời từ 3 đoạn đầu, đánh số [1] [2] [3] kèm nguồn:
    mỗi đoạn chỉ trích các câu gần câu hỏi nhất (khoảng 320 ký tự),
-   phần bị lược đánh dấu "…"
+   phần bị lược đánh dấu "…"; câu "Tuy nhiên…" luôn đi kèm câu nó giới hạn.
+   Câu hỏi nằm trong bài viết không được trích. Nếu KB không hề nhắc đến điều được hỏi,
+   câu mở đầu nói rõ như vậy
 ```
 
-**Vì sao chỉ cộng 0.03 (luồng bệnh nhân vẫn cộng 0.15).** Điểm cosine của các đoạn đúng chủ đề nằm sát nhau (10 đoạn đầu của câu "Béo phì ảnh hưởng đến nguy cơ tiểu đường thế nào?" chỉ cách nhau khoảng 0.05). Với mức cộng 0.15, mọi đoạn có liên kết đồ thị đều vượt lên trên đoạn khớp nghĩa nhất. Trước bản sửa ngày 11/11/2026, chat còn chỉ đi theo quan hệ can thiệp/xét nghiệm, nên câu hỏi "béo phì ảnh hưởng thế nào" bị trả lời bằng đoạn *điều trị* ("Quản lý tiểu đường type 2: giảm cân…"), còn đoạn giải thích *mô mỡ làm tế bào đề kháng insulin* rơi khỏi top 3. Số đo trước và sau: xem [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md#3b-cập-nhật-11112026-định-tuyến-đồ-thị-theo-ý-định-câu-hỏi).
+Lý do và số đo của từng bước: [đánh giá truy xuất, mục 3 và 4](danh_gia_truy_xuat_va_do_tre.md).
 
-Nếu không có đoạn nào đạt ngưỡng, hệ thống từ chối trả lời thay vì bịa. Các ngưỡng là điểm cosine của bge-m3 và chỉ có nghĩa với model này: chat dùng **0.55**, luồng bệnh nhân dùng 0.5 (model cũ MiniLM dùng 0.4 và 0.3). Ở 0.55, cả 8 câu ngoài phạm vi đều bị từ chối, kể cả hai câu gần chủ đề (cúm mùa, ung thư phổi) mà MiniLM để lọt; cách chọn: xem [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md#3c-cập-nhật-11112026-mô-hình-bge-m3-và-alias-trong-kb).
+**Vì sao chỉ cộng 0.03 (luồng bệnh nhân vẫn cộng 0.15).** Điểm cosine của các đoạn đúng chủ đề nằm sát nhau (10 đoạn đầu của câu "Béo phì ảnh hưởng đến nguy cơ tiểu đường thế nào?" chỉ cách nhau khoảng 0.05). Với mức cộng 0.15, mọi đoạn có liên kết đồ thị đều vượt lên trên đoạn khớp nghĩa nhất.
+
+Nếu không có đoạn nào đạt ngưỡng, hệ thống từ chối trả lời thay vì bịa. Các ngưỡng là điểm cosine của bge-m3 và chỉ có nghĩa với model này: chat dùng **0.55**, luồng bệnh nhân dùng 0.5. Ở 0.55, 7/8 câu ngoài phạm vi bị từ chối (câu về cúm mùa lọt qua từ khi KB có bài về vắc xin, được đánh dấu bằng chứng hạn chế).
 
 ## 3. Ví dụ đã chạy thật
 
@@ -66,10 +74,10 @@ Nếu không có đoạn nào đạt ngưỡng, hệ thống từ chối trả l
 ## 5. Giới hạn cần nói thật khi bảo vệ
 
 - Câu trả lời ghép từ các câu trích, không do LLM viết lại. Việc chọn câu theo câu hỏi giúp bớt phần lạc đề nhưng vẫn có thể còn câu chung chung.
-- Hệ thống không phân biệt câu hỏi "ảnh hưởng thế nào" với câu hỏi "nên làm gì": nó dùng mọi liên kết đồ thị của yếu tố nguy cơ. Đã thử nhận ý định bằng từ khóa và bằng embedding, nhưng không cách nào cho câu trả lời tốt hơn (xem mục 3e của [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md)). Vì vậy, với câu hỏi "nên làm gì", đôi khi một đoạn nói về nguy cơ chen vào top 3.
+- Hệ thống không phân biệt câu hỏi "ảnh hưởng thế nào" với câu hỏi "nên làm gì": nó dùng mọi liên kết đồ thị của yếu tố nguy cơ. Đã thử nhận ý định bằng từ khóa và bằng embedding, nhưng không cách nào cho câu trả lời tốt hơn (xem [đánh giá truy xuất, mục 4](danh_gia_truy_xuat_va_do_tre.md)). Vì vậy, với câu hỏi "nên làm gì", đôi khi một đoạn nói về nguy cơ chen vào top 3.
 - Yếu tố nguy cơ được nhận ra bằng alias trong KB, khớp nguyên từ. Trên bộ kiểm tra độc lập, alias nhận đúng 22/30 yếu tố; còn sót các cách nói như "cao máu", "70 ký", "150/95". Bổ sung alias là sửa dữ liệu KB, không phải sửa code.
-- Độ liên quan chỉ do embedding quyết định. Chưa có bộ câu hỏi đánh giá chính thức.
-- KB nhỏ (12 nguồn), không thay thế tư vấn y tế.
+- Độ liên quan chỉ do embedding quyết định. Bộ câu hỏi đánh giá do nhóm tự soạn, chưa có bác sĩ duyệt.
+- KB nhỏ (33 nguồn), không thay thế tư vấn y tế.
 - Ngưỡng BMI trong KB là 23 kg/m² theo Bộ Y tế. Các bài Vinmec còn nêu 25 và 35 cho các mục đích khác.
 
 ## 6. Cách chạy

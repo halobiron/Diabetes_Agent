@@ -18,14 +18,12 @@ FEATURE_LABELS = {
     "MentHlth": "số ngày sức khỏe tinh thần kém",
     "PhysHlth": "số ngày sức khỏe thể chất kém",
     "DiffWalk": "khó khăn khi đi lại",
+    "FamilyHistory": "gia đình có người mắc tiểu đường",
     "Sex": "giới tính",
     "Age": "nhóm tuổi",
     "Education": "trình độ học vấn",
     "Income": "mức thu nhập",
     "age": "tuổi",
-    "bmi": "BMI",
-    "bp": "huyết áp",
-    "glucose": "đường huyết",
 }
 RISK_LABELS = {"Low": "Thấp", "Medium": "Trung bình", "High": "Cao"}
 ESCALATION_LABELS = {
@@ -33,7 +31,7 @@ ESCALATION_LABELS = {
     "prompt_clinician_followup": "Sớm khám bác sĩ",
     "urgent_clinician_review": "Khám bác sĩ khẩn cấp",
 }
-METHOD_LABELS = {"shap": "SHAP", "sensitivity": "phân tích độ nhạy", "none": "chưa có"}
+METHOD_LABELS = {"sensitivity": "phân tích độ nhạy", "none": "chưa có"}
 EVIDENCE_LABELS = {"none": "không có", "limited": "hạn chế", "sufficient": "đầy đủ"}
 
 

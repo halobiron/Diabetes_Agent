@@ -29,7 +29,7 @@ Phương án dự phòng nếu giao diện lỗi: `.\.venv\Scripts\python.exe sc
 
 **Trên giao diện web:** nhập một hồ sơ rồi xem phần "Cơ sở tri thức Neo4j đã dùng cho hồ sơ này" ở cuối trang kết quả. Huy hiệu cho biết nguồn Neo4j, kèm số thực thể, quan hệ, đoạn bằng chứng và nguồn. Các thực thể viền vàng là phần hệ thống đã dùng cho hồ sơ đó; bấm một thực thể để xem quan hệ và các đoạn tài liệu làm căn cứ (đoạn đã dùng được đánh dấu). Phần Hỏi đáp ngay bên dưới dùng cùng đồ thị này khi truy xuất.
 
-**Nói:** KB được xây từ 12 tài liệu y khoa (11 tiếng Việt của Bộ Y tế và Vinmec, 1 tiếng Anh của WHO; đọc từ cả web và PDF). Pipeline trích và chia đoạn, ghép với 20 thực thể và 35 quan hệ tuyển chọn, kiểm tra rồi nạp trực tiếp vào Neo4j. Neo4j hiện chứa 148 đoạn bằng chứng và phục vụ cả ứng dụng, đánh giá, kiểm thử tích hợp và báo cáo.
+**Nói:** KB được xây từ 33 tài liệu y khoa (26 tiếng Việt của Bộ Y tế, HCDC, NDSS, các bệnh viện và báo Sức khỏe & Đời sống; 7 tiếng Anh của WHO, CDC và NIDDK; văn bản Bộ Y tế đọc từ PDF, còn lại đọc từ web). Pipeline trích và chia đoạn, ghép với 20 thực thể và 35 quan hệ tuyển chọn, kiểm tra rồi nạp trực tiếp vào Neo4j. Neo4j hiện chứa 373 đoạn bằng chứng và phục vụ cả ứng dụng, đánh giá, kiểm thử tích hợp và báo cáo.
 
 Trong Neo4j Browser chạy lần lượt:
 
@@ -48,7 +48,7 @@ RETURN f.name AS yeu_to, type(r) AS quan_he, x.name AS dich, e.id AS bang_chung,
 
 ```cypher
 // Đọc nguyên văn một đoạn bằng chứng
-MATCH (e:Evidence {id:'ev-moh-qt-2017-cc3fdc82'}) RETURN e.text
+MATCH (e:Evidence {id:'ev-moh-dtd-2020-df64b09d'}) RETURN e.text
 ```
 
 **Điểm cần nhấn:** mọi quan hệ đều có trích dẫn. Ngưỡng BMI ≥ 23 lấy từ văn bản Bộ Y tế; các bài Vinmec còn nêu 25 và 35 cho mục đích khác nên đồ thị không dùng làm bằng chứng cho ngưỡng này.
@@ -62,11 +62,11 @@ Trên giao diện Next.js, ngay ở màn nhập hồ sơ, kéo xuống và mở 
 | Béo phì có làm tăng nguy cơ tiểu đường không? | Đồ thị nhận ra yếu tố BMI, đoạn "BMI ≥ 23" của Bộ Y tế được cộng điểm |
 | Chẩn đoán đái tháo đường bằng xét nghiệm nào? | Thuần ngữ nghĩa, không có yếu tố đồ thị, vẫn trích đúng đoạn về glucose lúc đói và A1C |
 | Hút thuốc lá ảnh hưởng thế nào đến bệnh tiểu đường? | Đoạn "ngừng hút thuốc" lên đầu (điểm 0,91) |
-| Cách nấu phở bò ngon | Hệ thống từ chối vì không đoạn nào đạt ngưỡng 0,4 của chat (điểm cao nhất 0,304) |
+| Cách nấu phở bò ngon | Hệ thống từ chối vì không đoạn nào đạt ngưỡng 0,55 của chat (điểm cao nhất 0,49) |
 
-Sau mỗi câu, mở mục **"Cách hệ thống truy xuất (vết RAG)"** và đọc 4 bước: nhúng câu hỏi → so cosine với 148 đoạn → đồ thị cộng 0,15 điểm cho đoạn liên kết → xếp hạng và trích dẫn. Giải thích đầy đủ ở [rag_giai_thich.md](rag_giai_thich.md).
+Sau mỗi câu, mở mục **"Cách hệ thống truy xuất (vết RAG)"** và đọc 5 bước: nhúng câu hỏi → so cosine với 373 đoạn → đồ thị cộng 0,03 điểm cho đoạn liên kết, đoạn tiếng Việt cũng được cộng 0,03 → xếp hạng và trích dẫn. Giải thích đầy đủ ở [rag_giai_thich.md](rag_giai_thich.md).
 
-**Câu trả lời mẫu cho "RAG liên quan KB thế nào?":** KB là nguồn duy nhất của RAG. Neo4j giữ cấu trúc (yếu tố nguy cơ → can thiệp → đoạn bằng chứng) và Chroma giữ vector của cùng 148 đoạn đó. Câu hỏi được tìm bằng vector, rồi đồ thị quyết định đoạn nào được ưu tiên. Mọi câu trả lời đều trích được về nguồn.
+**Câu trả lời mẫu cho "RAG liên quan KB thế nào?":** KB là nguồn duy nhất của RAG. Neo4j giữ cấu trúc (yếu tố nguy cơ → can thiệp → đoạn bằng chứng) còn vector của cùng 373 đoạn đó nằm trong bộ nhớ. Câu hỏi được tìm bằng vector, rồi đồ thị quyết định đoạn nào được ưu tiên. Mọi câu trả lời đều trích được về nguồn.
 
 ## Phần 3 - Hệ đa Agent (3-4 phút)
 
@@ -84,9 +84,9 @@ Sau đó chạy **hồ sơ nguy cơ thấp** (tuổi 28, BMI 21, huyết áp 112
 
 ## Câu hỏi giảng viên có thể hỏi
 
-- **Mô hình DL là gì, độ chính xác ra sao?** MLP PyTorch hai lớp ẩn (128, 64), huấn luyện trên BRFSS2015 (253.680 mẫu, 21 đặc trưng), xác suất đã hiệu chuẩn. Trên tập test: ROC-AUC 0,826, recall 0,60, precision 0,38 ở ngưỡng 0,239. Chi tiết trong [model card](../artifacts/model_card.md).
+- **Mô hình DL là gì, độ chính xác ra sao?** Phối hợp MLP PyTorch (75%) và LightGBM (25%), huấn luyện trên BRFSS2015 (253.680 mẫu, 21 đặc trưng), sau đó hiệu chỉnh theo xét nghiệm HbA1c của NHANES và thêm tiền sử gia đình. Trên NHANES 2017–3/2020 (7.167 người, chưa dùng để học): ROC-AUC 0,847, recall 0,83, precision 0,32. Chi tiết trong [model card](../artifacts/model_card.md).
 - **Đây có phải chẩn đoán y khoa không?** Không. Dữ liệu là khảo sát tự khai, mô hình chỉ ước lượng nguy cơ; kết quả luôn kèm khuyến nghị gặp bác sĩ.
-- **Nếu Neo4j hỏng?** Lỗi kết nối lúc khởi tạo khiến dịch vụ phân tích chưa sẵn sàng (API trả 503), không chuyển sang JSON. Cần khởi động lại Neo4j rồi khởi động lại API. Nếu chỉ truy vấn liên kết đồ thị bị lỗi sau khi đã khởi tạo, truy xuất tiếp tục bằng chỉ mục ngữ nghĩa Chroma đã tạo.
+- **Nếu Neo4j hỏng?** Lỗi kết nối lúc khởi tạo khiến dịch vụ phân tích chưa sẵn sàng (API trả 503), không chuyển sang JSON. Cần khởi động lại Neo4j rồi khởi động lại API. Nếu chỉ truy vấn liên kết đồ thị bị lỗi sau khi đã khởi tạo, truy xuất tiếp tục bằng chỉ mục ngữ nghĩa trong bộ nhớ.
 - **Nếu một agent lỗi?** Lỗi mô hình không trả xác suất giả. Lỗi tư vấn dùng nội dung dự phòng và được ghi vào `degraded`. Lỗi bộ luật chuyển sang "cần bác sĩ đánh giá".
 - **Chat có dùng LLM không?** Không. Câu trả lời ghép từ các đoạn tài liệu truy xuất được, nên không bịa nội dung ngoài KB. Đổi lại văn phong là trích đoạn, không mượt như LLM.
-- **Hạn chế đã biết:** KB nhỏ (12 nguồn); chưa có bộ câu hỏi đánh giá chính thức cho RAG; Q-learning huấn luyện trên phản hồi mô phỏng.
+- **Hạn chế đã biết:** KB nhỏ (33 nguồn); bộ câu hỏi đánh giá RAG do nhóm tự soạn, chưa có bác sĩ duyệt; Q-learning huấn luyện trên phản hồi mô phỏng.

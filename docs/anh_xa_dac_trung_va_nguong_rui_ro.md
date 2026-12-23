@@ -41,7 +41,8 @@ Sáu cấu hình LightGBM và 18 tổ hợp được so sánh trên validation; 
 để chọn mô hình hoặc ngưỡng. LightGBM được huấn luyện/hiệu chuẩn trong phần train
 cũ (121.766 dòng fit, 30.442 dòng calibration). MLP cũ giữ nguyên trọng số.
 
-- Ngưỡng nhị phân/Low: `0.14146671639492997`; ngưỡng High: `0.397420176322333`.
+- Ngưỡng nhị phân/Low: `0.14146671639492997`; ngưỡng High: `0.397420176322333`
+  (đã được thay bằng ngưỡng ở mục 8).
 - Test cũ: recall 60,277% → 79,997%; FN 2.808 → 1.414; FP 6.980 → 12.956.
 - Precision 37,906% → 30,385%; accuracy 80,708% → 71,677%; F1 0,46543 → 0,44042.
 - AUC 0,82581 → 0,82663; AP 0,41441 → 0,41893. Cải thiện xếp hạng nhỏ.
@@ -134,3 +135,38 @@ kịch bản "nếu thay đổi" vẫn được so trên cùng nhóm người.
 
 Phiên bản mô hình có thêm hậu tố `+avg-unanswered` để lịch sử không so ước tính mới với
 ước tính tính theo cách cũ.
+
+## 8. Hiệu chỉnh theo xét nghiệm (NHANES)
+
+Nhãn BRFSS do người dân tự khai nên người mắc mà chưa biết bị tính là khỏe. Từ 23/12/2026, xác suất
+của mô hình được đưa qua một hồi quy logistic nhỏ học trên NHANES 2011–2016 (14.778 người có HbA1c),
+gồm log-odds của mô hình và câu trả lời "bố, mẹ hoặc anh chị em ruột mắc tiểu đường". Nếu bỏ trống câu
+này thì dùng công thức riêng, không coi là "Không". Nhãn: đã được chẩn đoán hoặc HbA1c từ 6,5%.
+
+Ngưỡng chọn theo cùng quy tắc ở mục 2: Thấp dưới 0,123; Cao từ 0,374.
+
+Chấm một lần trên NHANES 2017–3/2020 (7.167 người, có trọng số khảo sát):
+
+| | Trước | Sau | Sau, bỏ trống câu gia đình |
+|---|---:|---:|---:|
+| AUC | 0,826 | 0,847 | 0,826 |
+| Phát hiện người mắc | 74% | 83% | 81% |
+| – chưa được chẩn đoán | 61% | 73% | 70% |
+| – dưới 40 tuổi (75 ca) | 20% | 39% | 31% |
+| – BMI dưới 25 | 38% | 64% | 57% |
+| – người gốc Á | 46% | 61% | 57% |
+| Cảnh báo đúng (precision) | 35% | 32% | 30% |
+| Số người bị cảnh báo | 30% | 36% | 38% |
+| Số người ở mức Cao | 4% | 11% | 8% |
+| Xác suất trung bình (thực tế 14,1%) | 11,1% | 13,7% | 13,1% |
+
+**Hạn chế:**
+
+- Chưa kiểm tra trên người Việt; người gốc Á ở Mỹ không thay được.
+- NHANES không hỏi 7 trong 21 đầu vào của mô hình; các mục này được lấy trung bình như khi bỏ trống.
+- Câu hỏi vận động của NHANES khác BRFSS (hoạt động ít nhất 10 phút trong tuần điển hình).
+- Người 18–19 tuổi dùng công thức học từ người 20 tuổi trở lên.
+- HbA1c đo một lần, có thể sai lệch ở người thiếu máu hoặc mắc bệnh huyết sắc tố.
+
+Tệp: `artifacts/nhanes_adjustment.json` (ứng dụng dùng), `artifacts/nhanes_metrics.json` (toàn bộ số
+đo). Tệp thứ nhất là bắt buộc: thiếu tệp hoặc tệp của phiên bản mô hình khác thì API không khởi động.

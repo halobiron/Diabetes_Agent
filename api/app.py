@@ -181,6 +181,7 @@ class PatientRequest(BaseModel):
     mental_health_days: Optional[int] = Field(None, ge=0, le=30)
     physical_health_days: Optional[int] = Field(None, ge=0, le=30)
     diff_walk: Optional[bool] = None
+    family_history: Optional[bool] = None  # a parent or sibling has diabetes
     sex: Optional[str] = Field(None, pattern="^(female|male|0|1|f|m)$")
     education: Optional[int] = Field(None, ge=1, le=6)
     income: Optional[int] = Field(None, ge=1, le=8)
@@ -315,17 +316,6 @@ def _summary(result):
     }
 
 
-@app.post("/predict")
-def predict(patient: PatientRequest, _auth=Depends(_authorize)):
-    return _assess(patient)[1]
-
-
-@app.post("/predict/summary")
-def predict_summary(patient: PatientRequest, _auth=Depends(_authorize)):
-    return _summary(_assess(patient)[1])
-
-
-@app.get("/history")
 @app.get("/v1/history")
 def history(
     limit: int = Query(25, ge=1, le=100),
@@ -337,7 +327,6 @@ def history(
     return {"records": _get_agent().memory.get_all(limit=limit, patient_id=patient_id)}
 
 
-@app.get("/patients/{patient_id}")
 @app.get("/v1/patients/{patient_id}")
 def patient_profile(
     patient_id: str = PathParameter(
@@ -345,10 +334,9 @@ def patient_profile(
     ),
     _auth=Depends(_authorize),
 ):
+    memory = _get_agent().memory
     try:
-        profile = _get_agent().memory.get_profile(patient_id)
-    except HTTPException:
-        raise
+        profile = memory.get_profile(patient_id)
     except Exception as exc:
         logger.exception("Failed to load patient profile")
         raise HTTPException(
@@ -383,38 +371,26 @@ def predict_summary_v1(patient: PatientRequest, _auth=Depends(_authorize)):
 @app.post("/v1/chat")
 def chat_v1(request: ChatRequest, _auth=Depends(_authorize)):
     """Answer a free-text question from the diabetes KB; returns citations and the retrieval trace."""
-    retriever = _get_agent().retriever
-    if retriever is None:
-        raise HTTPException(status_code=503, detail="Chưa có cơ sở tri thức để trả lời.")
-    return retriever.ask(request.question, n_results=request.n_results)
+    return _get_agent().retriever.ask(request.question, n_results=request.n_results)
 
 
 @app.get("/v1/kb")
 def kb_overview(_auth=Depends(_authorize)):
-    """The knowledge graph behind the RAG: entities, relations, corpus sizes and which store serves it."""
-    retriever = _get_agent().retriever
-    if retriever is None:
-        raise HTTPException(status_code=503, detail="Chưa có cơ sở tri thức.")
+    """The knowledge graph behind the RAG: entities, relations and corpus sizes."""
+    kb = _get_agent().retriever.kb
     try:
-        graph = retriever.kb.graph()
+        return kb.graph()
     except Exception as exc:
         logger.exception("Failed to read the knowledge graph")
         raise HTTPException(status_code=503, detail=KB_UNREADABLE) from exc
-    return {
-        "source": "neo4j",
-        "neo4j_configured": bool(settings.neo4j_password),
-        **graph,
-    }
 
 
 @app.get("/v1/kb/entities/{entity_id}")
 def kb_entity(entity_id: str, _auth=Depends(_authorize)):
     """Relations touching one entity, each with the evidence passages and sources that support it."""
-    retriever = _get_agent().retriever
-    if retriever is None:
-        raise HTTPException(status_code=503, detail="Chưa có cơ sở tri thức.")
+    kb = _get_agent().retriever.kb
     try:
-        relations = retriever.kb.relations_with_evidence(entity_id, limit=60)
+        relations = kb.relations_with_evidence(entity_id, limit=60)
     except Exception as exc:
         logger.exception("Failed to read a knowledge graph entity")
         raise HTTPException(status_code=503, detail=KB_UNREADABLE) from exc

@@ -8,7 +8,6 @@ Next.js production frontend for the healthcare risk API.
 - TypeScript
 - Tailwind CSS
 - TanStack Query
-- Recharts
 - Lucide icons
 
 ## Local Run
@@ -53,4 +52,4 @@ npm run build
 ## Content regression tests
 
 With Node.js 22.18 or newer, run `npm test`. These tests cover evidence from the
-structured API response, legacy recommendations, Markdown preservation, and empty retrieval.
+structured API response, evidence remarks, Markdown preservation, and empty retrieval.

@@ -30,8 +30,8 @@ function Stat({ icon, value, label, tone }: { icon: ReactNode; value: string; la
 export function Hero({ result }: { result: PredictionResult }) {
   const color = RISK_COLORS[result.risk];
   const probability = result.probability * 100;
-  const lowMax = (result.model?.risk_bands?.low_max ?? 0.4) * 100;
-  const highMin = (result.model?.risk_bands?.high_min ?? 0.7) * 100;
+  const lowMax = result.model.risk_bands.low_max * 100;
+  const highMin = (result.model.risk_bands.high_min ?? 0.7) * 100;
   const formatCutoff = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 0 });
   const bands = [
     { risk: "Low", label: "Thấp", range: `< ${formatCutoff(lowMax)}%` },
@@ -39,7 +39,7 @@ export function Hero({ result }: { result: PredictionResult }) {
     { risk: "High", label: "Cao", range: `≥ ${formatCutoff(highMin)}%` },
   ] as const;
   // 69% mẫu của mô hình triệu chứng là người bệnh nên phần trăm không phải xác suất thật.
-  const levelOnly = result.model?.task === "symptoms";
+  const levelOnly = result.model.task === "symptoms";
   const escalation = result.safety.escalation;
   const riskLabel = RISK_LABELS[result.risk] ?? result.risk;
   const raised = result.safety.effective_risk !== result.risk;

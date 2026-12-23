@@ -6,7 +6,7 @@ from agents.recommender import RecommendationAgent
 from tools.safety import SafetyGuard
 
 FEATURES = {
-    "method": "shap",
+    "method": "sensitivity",
     "features": [
         {"feature": "BMI", "impact": 0.4, "direction": "raises risk"},
         {"feature": "HighBP", "impact": 0.2, "direction": "raises risk"},
@@ -32,6 +32,9 @@ class FakeMemory:
         self.fail_store = fail_store
         self.stored = []
 
+    def new_patient_id(self):
+        return "HS-TEST"
+
     def recall(self, patient, prob, risk, model_version):
         if self.fail_search:
             raise RuntimeError("chroma down")
@@ -54,11 +57,13 @@ class FakeFeatureExplainer:
 
     def explain(self, patient):
         if self.fail:
-            raise RuntimeError("shap failed")
+            raise RuntimeError("explainer failed")
         return FEATURES
 
 
 class FakeRetriever:
+    kb_source = "FakeKB"
+
     def __init__(self, contexts=STRONG, fail=False):
         self.contexts = contexts
         self.fail = fail
@@ -72,6 +77,14 @@ class FakeRetriever:
         return (
             {"evidence_id": evidence_id, "source_title": "ADA"} if evidence_id != "gone" else None
         )
+
+
+class NoWhatIf:
+    def scenarios(self, patient):
+        return {"probability_before": 0.6, "scenarios": [], "combined": None}
+
+    def most_informative_unknown(self, patient):
+        return None
 
 
 class FakeWhatIf:
@@ -121,6 +134,7 @@ def build(recorder=None, memory=None, retriever=None, feature_explainer=None, gu
             feature_explainer=feature_explainer or FakeFeatureExplainer(),
             retrieval_agent=retriever or FakeRetriever(),
             safety_guard=guard or SafetyGuard(),
+            what_if=NoWhatIf(),
         ),
         recorder,
     )
@@ -145,7 +159,7 @@ def test_agents_receive_each_others_results():
 
 def test_fallback_texts_use_drivers_safety_and_evidence_status():
     patient = {"age": 50, "bmi": 31.0, "bp": 190}
-    safety = SafetyGuard().assess(patient, 0.6, "High", evidence_status="none")
+    safety = SafetyGuard().assess(patient, "High", evidence_status="none")
 
     explanation = ExplanationAgent().explain(
         patient, 0.6, feature_explanation=FEATURES, safety=safety, evidence_status="none"
@@ -211,6 +225,8 @@ def test_text_agent_failure_uses_fixed_text():
 
 def test_policy_failure_keeps_prediction_and_urgent_safety_result():
     class BrokenPolicy:
+        metadata = {"version": "broken", "feedback": "simulated"}
+
         def decide(self, state):
             raise ConnectionError("policy unavailable")
 

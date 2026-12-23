@@ -1,15 +1,39 @@
 {
-  "description": "Danh sách nguồn tài liệu y khoa về đái tháo đường dùng cho demo (tập nhỏ). Thêm/bớt nguồn ở đây rồi chạy: python scripts/collect_corpus.py. Nguồn có pdf_file được đọc từ PDF cục bộ (tạo bằng scripts/export_corpus_pdf.py) thay vì tải và phân tích HTML; pdf_layout: plain (mặc định, văn bản hành chính) hoặc article (PDF xuất từ web, có tiêu đề theo cỡ chữ).",
+  "description": "Danh sách nguồn tài liệu y khoa về đái tháo đường dùng cho demo (tập nhỏ). Thêm/bớt nguồn ở đây rồi chạy: python scripts/collect_corpus.py. pages: các trang cần đọc của tệp PDF (đếm từ 1), bỏ trống là đọc hết. exclude: biểu thức chính quy, bỏ từng đoạn hoặc mục danh sách khớp với nó (thông tin liên hệ, hoặc nội dung sai/không an toàn, khi đó ghi lý do ở note); với PDF, bỏ cả dòng tiêu đề khớp.",
   "sources": [
     {
-      "id": "moh-qt-2017",
-      "title": "Quy trình lâm sàng chẩn đoán và điều trị đái tháo đường típ 2 (QĐ 3798/QĐ-BYT, 2017)",
+      "id": "moh-dtd-2020",
+      "title": "Hướng dẫn chẩn đoán và điều trị đái tháo đường típ 2 (QĐ 5481/QĐ-BYT, 2020)",
       "publisher": "Bộ Y tế Việt Nam",
-      "year": 2017,
+      "year": 2020,
       "type": "pdf",
       "lang": "vi",
-      "url": "https://files01.duytan.edu.vn/svruploads/kdieuduong-duytan/upload/2024/3/31/Quy trình lâm sàng chẩn đoán và điều trị Đái tháo đường típ 2.pdf",
-      "note": "Văn bản Bộ Y tế, bản lưu trên trang Đại học Duy Tân. Đã được thay bằng QĐ 5481/QĐ-BYT (2020) - nên đối chiếu ngưỡng chẩn đoán/mục tiêu điều trị trước khi trích dẫn."
+      "url": "https://benhviendakhoabaria.vn/sites/default/files/files/tin-tuc/5481_dai_thao_duong_type_2.pdf",
+      "pages": [11, 12, 13, 14, 21, 29, 30, 31, 32, 33, 34, 37, 42, 44, 58, 59, 65, 66],
+      "exclude": "nhiễm sắc|MODY|đột biến|gen liên quan|rối loạn tâm thần|^Mạnh khỏe|giảm liều insulin|^Phân loại các loại|^Cao Trung bình|chức năng nhận thức|^Các xét nghiệm cần làm|Có triệu chứng hạ đường huyết ĐTĐ|^PHẦN 7|^BN ĐTĐ cần được tiêm|^Bảng Phân mức|^Thay đổi lối sống hay|^Tác dụng trên|^Bên cạnh tác dụng|^Phối hợp lý tưởng|^Do bản chất|^Nên phối hợp|^Ngoài ra viên|^Việt Nam hiện|^Pioglitazone/|^Metformin dạng|^Sulfonylurea Kích",
+      "note": "Bản lưu trên trang Bệnh viện Bà Rịa. Chỉ lấy phần người bệnh cần: chẩn đoán, mục tiêu, lối sống, huyết áp, hạ đường huyết, biến chứng cấp, tự đo đường huyết, thuốc ức chế SGLT2. Bỏ phác đồ và liều thuốc, bảng bị vỡ hàng, phần di truyền và dòng tự giảm liều insulin."
+    },
+    {
+      "id": "moh-tien-dtd-2020",
+      "title": "Hướng dẫn chẩn đoán và điều trị tiền đái tháo đường (QĐ 3087/QĐ-BYT, 2020)",
+      "publisher": "Bộ Y tế Việt Nam",
+      "year": 2020,
+      "type": "pdf",
+      "lang": "vi",
+      "url": "https://vnras.com/wp-content/uploads/2024/05/Huong-dan-chan-doan-va-dieu-tri-tien-dai-thao-duong-theo-bo-y-te-quyet-dinh-3087-qd-byt-16-07-2020-vnras.pdf",
+      "pages": [6, 7, 8, 9, 10, 11],
+      "exclude": "Ban hành kèm theo|Cơ chế bệnh sinh|ICD10|^Liều thuốc|^Ứng dụng công nghệ|^Tham khảo thêm|^Mục tiêu HbA1c: <5,7",
+      "note": "Bản lưu trên trang Hội Thấp khớp học Việt Nam. Bỏ liều metformin và dòng mục tiêu HbA1c <5,7% (dễ bị đọc nhầm thành mục tiêu của người đã mắc bệnh)."
+    },
+    {
+      "id": "hcdc-tai-nha",
+      "title": "Hướng dẫn kiểm soát tốt bệnh đái tháo đường tại nhà",
+      "publisher": "Trung tâm Kiểm soát bệnh tật TP.HCM (HCDC)",
+      "year": 2023,
+      "type": "pdf",
+      "lang": "vi",
+      "url": "https://hcdc.vn/public/img/02bf8460bf0d6384849ca010eda38cf8e9dbc4c7/images/mod1/images/cam-nang-huong-dan-kiem-soat-tot-benh-dai-thao-duong-tai-nha/files/Cam nang dai thao duong 14-11.pdf",
+      "pages": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     },
     {
       "id": "who-diabetes",
@@ -18,35 +42,63 @@
       "year": 2024,
       "type": "web",
       "lang": "en",
-      "url": "https://www.who.int/news-room/fact-sheets/detail/diabetes",
-      "selector": "div.sf-detail-body-wrapper"
+      "url": "https://www.who.int/news-room/fact-sheets/detail/diabetes"
     },
     {
-      "id": "vinmec-chan-doan-dieu-tri",
+      "id": "ndss-hieu-type2",
+      "title": "Hiểu bệnh tiểu đường loại 2",
+      "publisher": "NDSS và Diabetes Australia",
+      "year": 2023,
+      "type": "pdf",
+      "lang": "vi",
+      "url": "https://www.ndss.com.au/wp-content/uploads/fact-sheets/translated/fact-sheet-understanding-type2-diabetes-vietnamese.pdf",
+      "pages": [1, 2],
+      "exclude": "NDSS|ndss|Thổ dân",
+      "note": "Bản tiếng Việt của tài liệu Úc; bỏ thông tin dịch vụ chỉ có ở Úc."
+    },
+    {
+      "id": "ndss-do-duong-huyet",
+      "title": "Theo dõi đường huyết",
+      "publisher": "NDSS và Diabetes Australia",
+      "year": 2023,
+      "type": "pdf",
+      "lang": "vi",
+      "url": "https://www.ndss.com.au/wp-content/uploads/fact-sheets/translated/fact-sheet-blood-glucose-monitoring-vietnamese.pdf",
+      "exclude": "NDSS|ndss|một cỡ|^Theo một kế hoạch|^Gặp bác sĩ|^Một chuyên viên|^Đôi khi, các số liệu|^Hiểu biết|^Tình trạng tiểu đường loại 1 4",
+      "note": "Bản tiếng Việt của tài liệu Úc; bỏ thông tin dịch vụ chỉ có ở Úc."
+    },
+    {
+      "id": "ndss-ha-duong-huyet",
+      "title": "Đối phó với chứng hạ đường huyết",
+      "publisher": "NDSS và Diabetes Australia",
+      "year": 2020,
+      "type": "pdf",
+      "lang": "vi",
+      "url": "https://www.ndss.com.au/wp-content/uploads/fact-sheets/translated/fact-sheet-managing-hypoglycaemia-vietnamese.pdf",
+      "exclude": "NDSS (Helpline|và)|ndss|số 000|^glucose monitoring|^BƯỚC 1",
+      "note": "Bản tiếng Việt của tài liệu Úc; bỏ số cấp cứu 000 vì không dùng ở Việt Nam."
+    },
+    {
+      "id": "ndss-bien-chung",
+      "title": "Các biến chứng liên quan đến bệnh tiểu đường",
+      "publisher": "NDSS và Diabetes Australia",
+      "year": 2023,
+      "type": "pdf",
+      "lang": "vi",
+      "url": "https://www.ndss.com.au/wp-content/uploads/fact-sheets/translated/fact-sheet-diabetes-related-complications-vietnamese.pdf",
+      "exclude": "ndss|Quitline|131 450|1800 637|^Gặp bác sĩ|^Hãy hỏi bác sĩ xem",
+      "note": "Bản tiếng Việt của tài liệu Úc; bỏ thông tin dịch vụ chỉ có ở Úc."
+    },
+    {
+      "id": "vinmec-thuoc-type2",
       "title": "Chẩn đoán và điều trị đái tháo đường tuýp 2",
       "publisher": "Vinmec",
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/chan-doan-va-dieu-tri-dai-thao-duong-tuyp-2-vi"
-    },
-    {
-      "id": "vinmec-chan-doan",
-      "title": "Chẩn đoán đái tháo đường type 2",
-      "publisher": "Vinmec",
-      "year": 2024,
-      "type": "web",
-      "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/chan-doan-dai-thao-duong-type-2-vi"
-    },
-    {
-      "id": "vinmec-trieu-chung-som",
-      "title": "Triệu chứng sớm của đái tháo đường type 2",
-      "publisher": "Vinmec",
-      "year": 2024,
-      "type": "web",
-      "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/dau-hieu-som-cua-tieu-duong-type-2-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/chan-doan-va-dieu-tri-dai-thao-duong-tuyp-2-vi",
+      "exclude": "^(?!.*(Metformin|Sulfonylurea|Meglitinide|Thiazolidinedione|DPP-4|GLP-1|liệu pháp insulin|[Tt]huốc tiêm))",
+      "note": "Chỉ giữ phần các nhóm thuốc và tác dụng phụ, không có liều. Phần còn lại của bài đã có trong hướng dẫn của Bộ Y tế."
     },
     {
       "id": "vinmec-phan-biet-type1-2",
@@ -55,20 +107,7 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/phan-biet-chi-tiet-tieu-duong-type-1-va-type-2-theo-huong-dan-cua-bo-y-te-vi",
-      "pdf_file": "data/corpus/pdf/vinmec-phan-biet-type1-2.pdf",
-      "pdf_layout": "article"
-    },
-    {
-      "id": "vinmec-hieu-biet-t2-p1",
-      "title": "Hiểu biết về đái tháo đường type 2 - Phần 1",
-      "publisher": "Vinmec",
-      "year": 2024,
-      "type": "web",
-      "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/hieu-biet-ve-dai-thao-duong-type-2-phan-1-vi",
-      "pdf_file": "data/corpus/pdf/vinmec-hieu-biet-t2-p1.pdf",
-      "pdf_layout": "article"
+      "url": "https://www.vinmec.com/vie/bai-viet/phan-biet-chi-tiet-tieu-duong-type-1-va-type-2-theo-huong-dan-cua-bo-y-te-vi"
     },
     {
       "id": "vinmec-tam-soat",
@@ -77,20 +116,7 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/tam-soat-dai-thao-duong-la-gi-va-vi-sao-phai-tam-soat-dai-thao-duong-vi",
-      "pdf_file": "data/corpus/pdf/vinmec-tam-soat.pdf",
-      "pdf_layout": "article"
-    },
-    {
-      "id": "vinmec-phong-ngua-tien-dtd",
-      "title": "Phát hiện và phòng ngừa tiền đái tháo đường",
-      "publisher": "Vinmec",
-      "year": 2024,
-      "type": "web",
-      "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/phat-hien-va-phong-ngua-tien-dai-thao-duong-vi",
-      "pdf_file": "data/corpus/pdf/vinmec-phong-ngua-tien-dtd.pdf",
-      "pdf_layout": "article"
+      "url": "https://www.vinmec.com/vie/bai-viet/tam-soat-dai-thao-duong-la-gi-va-vi-sao-phai-tam-soat-dai-thao-duong-vi"
     },
     {
       "id": "vinmec-tien-dtd-tien-trien",
@@ -99,7 +125,9 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/tien-dai-thao-duong-va-cac-tac-nhan-gay-tien-trien-thanh-benh-dai-thao-duong-2-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/tien-dai-thao-duong-va-cac-tac-nhan-gay-tien-trien-thanh-benh-dai-thao-duong-2-vi",
+      "exclude": "100cm",
+      "note": "Bỏ ngưỡng vòng eo 100/90 cm vì hướng dẫn của Bộ Y tế dùng 90 cm (nam) và 80 cm (nữ)."
     },
     {
       "id": "vinmec-tien-dtd-an-gi",
@@ -108,16 +136,224 @@
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vie/bai-viet/nguoi-bi-tien-tieu-duong-nen-gi-vi"
+      "url": "https://www.vinmec.com/vie/bai-viet/nguoi-bi-tien-tieu-duong-nen-gi-vi",
+      "exclude": "100cm|^Hi vọng",
+      "note": "Bỏ ngưỡng vòng eo 100/90 cm vì hướng dẫn của Bộ Y tế dùng 90 cm (nam) và 80 cm (nữ)."
     },
     {
-      "id": "vinmec-theo-doi-tien-trien",
-      "title": "Hướng dẫn theo dõi tiến triển bệnh đái tháo đường typ 2",
+      "id": "tudu-thai-ky",
+      "title": "Những điều nên biết về đái tháo đường thai kỳ",
+      "publisher": "Bệnh viện Từ Dũ",
+      "year": 2025,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://www.tudu.com.vn/vn/y-hoc-thuong-thuc/suc-khoe-thai-ky/nhung-dieu-nen-biet-ve-dai-thao-duong-thai-ky/",
+      "selector": "#content_article",
+      "exclude": "Tham khảo thêm"
+    },
+    {
+      "id": "nttw-thai-ky-do-uong",
+      "title": "Thai phụ mắc đái tháo đường thai kỳ: ăn đúng, uống cẩn thận",
+      "publisher": "Bệnh viện Nội tiết Trung ương",
+      "year": 2025,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://benhviennoitiet.vn/thai-phu-mac-dai-thao-duong-thai-ky-an-dung-uong-can-than-de-me-khoe-con-an-toan/",
+      "exclude": "Hãy uống mát|dinh dưỡng cá nhân hoá"
+    },
+    {
+      "id": "nttw-ban-chan",
+      "title": "Chăm sóc bàn chân ở người bệnh đái tháo đường",
+      "publisher": "Bệnh viện Nội tiết Trung ương",
+      "year": 2025,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://benhviennoitiet.vn/cham-soc-ban-chan-o-nguoi-benh-dai-thao-duong/"
+    },
+    {
+      "id": "bachmai-tiem-insulin",
+      "title": "Ngày Tết, người bệnh đái tháo đường điều trị insulin cần biết những gì?",
+      "publisher": "Bệnh viện Bạch Mai",
+      "year": 2025,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://bachmai.gov.vn/bai-viet/ngay-tet-nguoi-benh-dai-thao-duong-dieu-tri-insulin-can-biet-nhung-gi?id=dcf491df-5a9f-5fb7-ca5d-93d616a0b6d4",
+      "selector": "div.content-editor-post",
+      "exclude": "CHỈNH LIỀU|Duy trì đúng liều|Cân nhắc (tăng|giảm) liều|Địa điểm:",
+      "note": "Bỏ phần người bệnh tự chỉnh liều insulin."
+    },
+    {
+      "id": "skds-may-bay",
+      "title": "Hành khách có được mang kim tiêm và insulin lên máy bay?",
+      "publisher": "Báo Sức khỏe & Đời sống (Bộ Y tế)",
+      "year": 2026,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://suckhoedoisong.vn/hanh-khach-co-duoc-mang-kim-tiem-va-insulin-len-may-bay-169260919195239114.htm",
+      "exclude": "Một số loại rau"
+    },
+    {
+      "id": "skds-vaccine",
+      "title": "Người mắc bệnh mạn tính có nên tiêm vaccine?",
+      "publisher": "Báo Sức khỏe & Đời sống (Bộ Y tế)",
+      "year": 2026,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://suckhoedoisong.vn/nguoi-mac-benh-man-tinh-co-nen-tiem-vaccine-16926102114480065.htm",
+      "exclude": "ĐỌC NGAY|^\\d\\. |^SKĐS -"
+    },
+    {
+      "id": "ntp-trai-cay",
+      "title": "Những loại trái cây tốt cho bệnh tiểu đường",
+      "publisher": "Bệnh viện Nguyễn Tri Phương",
+      "year": 2023,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://bvnguyentriphuong.com.vn/dinh-duong/nhung-loai-trai-cay-tot-cho-benh-tieu-duong",
+      "selector": "div.block-content"
+    },
+    {
+      "id": "ntp-an-sang",
+      "title": "Chế độ ăn sáng dễ kiểm soát đường huyết",
+      "publisher": "Bệnh viện Nguyễn Tri Phương",
+      "year": 2023,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://bvnguyentriphuong.com.vn/dinh-duong/che-do-an-sang-de-kiem-soat-duong-huyet",
+      "selector": "div.block-content",
+      "exclude": "dầu dừa",
+      "note": "Bỏ đoạn xếp dầu dừa vào nhóm chất béo tốt giàu omega-3 (không đúng)."
+    },
+    {
+      "id": "ntp-thao-duoc",
+      "title": "Bệnh nhân tiểu đường sử dụng thảo dược và thực phẩm chức năng liệu có hiệu quả",
+      "publisher": "Bệnh viện Nguyễn Tri Phương",
+      "year": 2023,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://bvnguyentriphuong.com.vn/kien-thuc-duoc-cho-cong-dong/benh-nhan-tieu-duong-su-dung-thao-duoc-va-thuc-pham-chuc-nang-lieu-co-hieu-qua",
+      "selector": "div.block-content",
+      "exclude": "^Tuy vẫn cần thêm nhiều nghiên cứu",
+      "note": "Bỏ câu gọi quế là thảo dược \"đầy tiềm năng\": câu này lấn át lời khuyên hỏi bác sĩ trước khi dùng."
+    },
+    {
+      "id": "medlatec-la-dua",
+      "title": "Có nên dùng lá dứa trị tiểu đường không?",
+      "publisher": "MEDLATEC",
+      "year": 2025,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://medlatec.vn/tin-tuc/co-nen-dung-la-dua-tri-tieu-duong-khong-goi-y-cach-kiem-soat-duong-huyet-hieu-qua",
+      "selector": "div.block-posts-single",
+      "exclude": "^\\d\\d/\\d\\d/\\d{4}|Bác sĩ duyệt bài|Nội dung được kiểm duyệt"
+    },
+    {
+      "id": "tamanh-com",
+      "title": "Bị tiểu đường có ăn cơm được không, ăn bao nhiêu là an toàn?",
+      "publisher": "Bệnh viện Đa khoa Tâm Anh",
+      "year": 2024,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://tamanhhospital.vn/tieu-duong-co-an-com-duoc-khong/",
+      "exclude": "bằng hoặc cao hơn 55|^Tăng (trung bình|nhanh) khi|Chỉ số đường huyết của một thực phẩm là|Xem ngay|xôi được không|^Người bị tiểu đường có ăn cơm được không ?\\? Nếu được",
+      "note": "Bỏ thang GI vì trang ghi ngược: tăng chậm khi GI \"cao hơn 55\"."
+    },
+    {
+      "id": "tamanh-khoai-lang",
+      "title": "Bị tiểu đường ăn khoai lang thay cơm được không và cần lưu ý gì?",
+      "publisher": "Bệnh viện Đa khoa Tâm Anh",
+      "year": 2026,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://tamanhhospital.vn/tieu-duong-an-khoai-lang-thay-com-duoc-khong/",
+      "exclude": "^Để làm rõ thắc mắc khoai lang|^Tiểu đường ăn khoai lang thay cơm được không là thắc mắc"
+    },
+    {
+      "id": "tamanh-ca-phe",
+      "title": "Người tiểu đường uống cà phê được không?",
+      "publisher": "Bệnh viện Đa khoa Tâm Anh",
+      "year": 2024,
+      "type": "web",
+      "lang": "vi",
+      "url": "https://tamanhhospital.vn/tieu-duong-uong-ca-phe-duoc-khong/",
+      "selector": "#ftwp-postcontent",
+      "exclude": "Nước chanh|chống ung thư",
+      "note": "Bỏ gợi ý pha nước chanh với 1-2 muỗng đường và câu trà xanh chống ung thư."
+    },
+    {
+      "id": "vinmec-ruou-bia",
+      "title": "Mắc bệnh tiểu đường có được uống rượu không?",
       "publisher": "Vinmec",
       "year": 2024,
       "type": "web",
       "lang": "vi",
-      "url": "https://www.vinmec.com/vi/tin-tuc/thong-tin-suc-khoe/suc-khoe-tong-quat/huong-dan-theo-doi-tien-trien-benh-dai-thao-duong-typ-2"
+      "url": "https://www.vinmec.com/vie/bai-viet/mac-benh-tieu-duong-co-duoc-uong-ruou-khong-vi",
+      "exclude": "hai ly rượu tiêu chuẩn|được cho là có lợi|Với lượng ít",
+      "note": "Bỏ mức hai ly mỗi ngày cho cả nam và nữ (khuyến cáo cho nữ là một ly) và ý rượu có lợi cho sức khỏe."
+    },
+    {
+      "id": "cdc-tam-ly",
+      "title": "Diabetes and Mental Health",
+      "publisher": "Centers for Disease Control and Prevention (CDC)",
+      "year": 2024,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.cdc.gov/diabetes/living-with/mental-health.html"
+    },
+    {
+      "id": "niddk-rang-mieng",
+      "title": "Diabetes, Gum Disease, & Other Dental Problems",
+      "publisher": "National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK)",
+      "year": 2022,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/gum-disease-dental-problems",
+      "exclude": "[Cc]linical (trials|studies)|ClinicalTrials|^Researchers are studying|QUITNOW|Medicaid|community health centers|Challenges can include|let these concerns",
+      "note": "Bỏ dịch vụ và số điện thoại chỉ có ở Mỹ, phần mời tham gia thử nghiệm lâm sàng."
+    },
+    {
+      "id": "niddk-mat",
+      "title": "Diabetic Eye Disease",
+      "publisher": "National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK)",
+      "year": 2017,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/diabetic-eye-disease",
+      "exclude": "[Cc]linical (trials|studies)|ClinicalTrials|^Researchers are studying|African Americans|four eye diseases",
+      "note": "Bỏ thống kê theo nhóm dân cư Mỹ và câu dẫn vào danh sách đã nằm ở mục khác."
+    },
+    {
+      "id": "niddk-than",
+      "title": "Diabetic Kidney Disease",
+      "publisher": "National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK)",
+      "year": 2017,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/diabetic-kidney-disease",
+      "exclude": "[Cc]linical (trials|studies)|ClinicalTrials|^Researchers are studying|African Americans|Watch a video",
+      "note": "Bỏ thống kê theo nhóm dân cư Mỹ. Mục tiêu huyết áp <140/90 và HbA1c <7% trùng hướng dẫn của Bộ Y tế."
+    },
+    {
+      "id": "niddk-bang-quang",
+      "title": "Diabetes, Sexual, & Bladder Problems",
+      "publisher": "National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK)",
+      "year": 2018,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/sexual-bladder-problems",
+      "exclude": "[Cc]linical (trials|studies)|ClinicalTrials|^Researchers are studying|[Rr]etrograde|Peyronie|testosterone|sperm",
+      "note": "Chỉ giữ các vấn đề thường gặp; bỏ các bệnh nam khoa hiếm."
+    },
+    {
+      "id": "niddk-loi-song",
+      "title": "Healthy Living with Diabetes",
+      "publisher": "National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK)",
+      "year": 2023,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/healthy-living-with-diabetes",
+      "exclude": "[Cc]linical (trials|studies)|ClinicalTrials|^Researchers are studying|insurance company",
+      "note": "Bỏ câu về bảo hiểm ở Mỹ."
     }
   ]
 }

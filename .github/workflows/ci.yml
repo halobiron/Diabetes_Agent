@@ -49,7 +49,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Compile
-        run: python -m compileall agents api models tools memory ui main.py scripts tests
+        run: python -m compileall agents api core memory models rl scripts tests tools main.py
 
       - name: Lint
         run: ruff check .

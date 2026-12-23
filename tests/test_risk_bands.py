@@ -42,8 +42,3 @@ def test_high_risk_cutoff_requires_precision_above_low_max():
 def test_systolic_bp_maps_to_high_bp(bp, expected):
     patient = RiskModel().prepare_patient({"age": 50, "bmi": 25, "bp": bp})
     assert patient["high_bp"] == expected
-
-
-def test_explicit_high_bp_overrides_systolic_mapping():
-    patient = RiskModel().prepare_patient({"age": 50, "bmi": 25, "bp": 120, "high_bp": True})
-    assert patient["high_bp"] == 1

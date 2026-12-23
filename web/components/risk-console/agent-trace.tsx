@@ -53,22 +53,19 @@ function DialogueChat({ messages }: { messages: AgentMessage[] }) {
 export function AgentTrace({ result }: { result: PredictionResult }) {
   const trace = result.trace;
   const [ref, seen] = useInView<HTMLElement>();
-  if (!trace) return <p className="text-sm text-muted">Phiên bản API này chưa trả về vết xử lý của các agent.</p>;
-
   const total = Math.max(trace.steps.reduce((sum, step) => sum + step.ms, 0), 1);
-  const errors = new Map((result.degraded ?? []).map((item) => [item.component, item.error]));
+  const errors = new Map(result.degraded.map((item) => [item.component, item.error]));
   const failed = trace.steps.filter((step) => step.status === "degraded").length;
   const mood: Mood = failed > 0 ? "worried" : "happy";
   // Mỗi thông điệp nằm ngay sau bước đã sinh ra nó (after_step = số bước đã ghi lúc đó).
-  const dialogue = trace.dialogue ?? [];
   const chatAt = (position: number) => {
-    const messages = dialogue.filter((message) => Math.min(message.after_step ?? trace.steps.length, trace.steps.length) === position);
+    const messages = trace.dialogue.filter((message) => message.after_step === position);
     return messages.length > 0 ? <DialogueChat key={`chat-${position}`} messages={messages} /> : null;
   };
   const summary = `Cả đội đã chuyền hồ sơ của bạn qua ${trace.steps.length} bước trong ${trace.total_ms.toFixed(0)} ms, tìm được ${trace.evidence_count} đoạn bằng chứng (${EVIDENCE_LABELS[trace.evidence_status] ?? trace.evidence_status}). ${failed > 0 ? `Có ${failed} bước phải dùng cách dự phòng.` : "Không bước nào phải dùng cách dự phòng."}`;
 
   return (
-    <section ref={ref} aria-labelledby="trace-title" className="act-in min-w-0 space-y-6">
+    <section ref={ref} aria-labelledby="trace-title" className="min-w-0 space-y-6">
       <h2 id="trace-title" className="sr-only">Cả đội đã làm việc thế nào</h2>
       <Say id="tiep" size={72} mood={mood} text={summary} run={seen} />
 
@@ -78,8 +75,6 @@ export function AgentTrace({ result }: { result: PredictionResult }) {
           <Say id="luat" size={56} mood="worried" text={`Nhưng số đo thực tế nâng lên mức ${RISK_LABELS[trace.disagreement.effective_risk]}. Luật được ưu tiên vì số đo thực tế đáng tin hơn một ước tính thống kê.`} run={seen} />
           <ul className="space-y-1 text-sm text-muted md:pl-[68px]">
             {trace.disagreement.rules.map((rule) => <li key={rule.code}><Seal id="luat" tilt={-1} className="mr-2 !px-2 !py-0 !text-xs">{rule.code}</Seal>{rule.message}</li>)}
-            {/* Khi có hội thoại, các xung đột đã hiện ở đó (đúng chỗ xảy ra); chỉ liệt kê lại nếu API cũ không trả hội thoại. */}
-            {dialogue.length === 0 ? trace.disagreement.conflicts.map((message) => <li key={message}>{message}</li>) : null}
           </ul>
         </div>
       ) : null}
