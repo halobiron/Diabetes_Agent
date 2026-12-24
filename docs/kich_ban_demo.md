@@ -27,9 +27,9 @@ Phương án dự phòng nếu giao diện lỗi: `.\.venv\Scripts\python.exe sc
 
 ## Phần 1 - Show KB Neo4j (2-3 phút)
 
-**Trên giao diện web:** nhập một hồ sơ rồi xem phần "Cơ sở tri thức Neo4j đã dùng cho hồ sơ này" ở cuối trang kết quả. Huy hiệu cho biết nguồn Neo4j, kèm số thực thể, quan hệ, đoạn bằng chứng và nguồn. Các thực thể viền vàng là phần hệ thống đã dùng cho hồ sơ đó; bấm một thực thể để xem quan hệ và các đoạn tài liệu làm căn cứ (đoạn đã dùng được đánh dấu). Phần Hỏi đáp ngay bên dưới dùng cùng đồ thị này khi truy xuất.
+**Trên giao diện web:** nhập một hồ sơ rồi xem mục Chi tiết, phần Đồ thị. Đầu phần này ghi số thực thể, quan hệ, đoạn bằng chứng và nguồn đọc từ Neo4j. Các thực thể nền vàng là phần hệ thống đã dùng cho hồ sơ đó; bấm một thực thể để xem quan hệ và các đoạn tài liệu làm căn cứ (đoạn đã dùng được đánh dấu). Hỏi đáp (nút ở góc trên) dùng cùng đồ thị này khi truy xuất.
 
-**Nói:** KB được xây từ 33 tài liệu y khoa (26 tiếng Việt của Bộ Y tế, HCDC, NDSS, các bệnh viện và báo Sức khỏe & Đời sống; 7 tiếng Anh của WHO, CDC và NIDDK; văn bản Bộ Y tế đọc từ PDF, còn lại đọc từ web). Pipeline trích và chia đoạn, ghép với 20 thực thể và 35 quan hệ tuyển chọn, kiểm tra rồi nạp trực tiếp vào Neo4j. Neo4j hiện chứa 373 đoạn bằng chứng và phục vụ cả ứng dụng, đánh giá, kiểm thử tích hợp và báo cáo.
+**Nói:** KB được xây từ 39 tài liệu y khoa (26 tiếng Việt của Bộ Y tế, HCDC, NDSS, các bệnh viện và báo Sức khỏe & Đời sống; 13 tiếng Anh của WHO, CDC, NIDDK và 5 nghiên cứu trên PubMed; văn bản Bộ Y tế đọc từ PDF, còn lại đọc từ web). Pipeline trích và chia đoạn, ghép với 23 thực thể và 43 quan hệ tuyển chọn, kiểm tra rồi nạp trực tiếp vào Neo4j. Neo4j hiện chứa 381 đoạn bằng chứng và phục vụ cả ứng dụng, đánh giá, kiểm thử tích hợp và báo cáo.
 
 Trong Neo4j Browser chạy lần lượt:
 
@@ -55,32 +55,32 @@ MATCH (e:Evidence {id:'ev-moh-dtd-2020-df64b09d'}) RETURN e.text
 
 ## Phần 2 - Chat RAG (3 phút)
 
-Trên giao diện Next.js, ngay ở màn nhập hồ sơ, kéo xuống và mở panel "Hỏi đáp về đái tháo đường". Hỏi lần lượt:
+Trên giao diện Next.js, bấm nút "Hỏi đáp" ở góc trên bên phải. Hỏi lần lượt:
 
 | Câu hỏi | Để cho thấy |
 |---|---|
-| Béo phì có làm tăng nguy cơ tiểu đường không? | Đồ thị nhận ra yếu tố BMI, đoạn "BMI ≥ 23" của Bộ Y tế được cộng điểm |
+| Béo phì có làm tăng nguy cơ tiểu đường không? | Đồ thị nhận ra yếu tố BMI; các đoạn đầu nói thừa cân, béo phì làm tăng nguy cơ |
 | Chẩn đoán đái tháo đường bằng xét nghiệm nào? | Thuần ngữ nghĩa, không có yếu tố đồ thị, vẫn trích đúng đoạn về glucose lúc đói và A1C |
-| Hút thuốc lá ảnh hưởng thế nào đến bệnh tiểu đường? | Đoạn "ngừng hút thuốc" lên đầu (điểm 0,91) |
+| Hút thuốc lá ảnh hưởng thế nào đến bệnh tiểu đường? | Bản tin của WHO "bỏ thuốc lá giảm 30–40% nguy cơ" lên đầu (điểm 0,79), có nhãn EN |
 | Cách nấu phở bò ngon | Hệ thống từ chối vì không đoạn nào đạt ngưỡng 0,55 của chat (điểm cao nhất 0,49) |
 
-Sau mỗi câu, mở mục **"Cách hệ thống truy xuất (vết RAG)"** và đọc 5 bước: nhúng câu hỏi → so cosine với 373 đoạn → đồ thị cộng 0,03 điểm cho đoạn liên kết, đoạn tiếng Việt cũng được cộng 0,03 → xếp hạng và trích dẫn. Giải thích đầy đủ ở [rag_giai_thich.md](rag_giai_thich.md).
+Sau mỗi câu, mở mục **"Cách hệ thống truy xuất (vết RAG)"** và đọc 5 bước: nhúng câu hỏi → so cosine với 381 đoạn → đồ thị cộng 0,03 điểm cho đoạn liên kết, đoạn tiếng Việt cũng được cộng 0,03 → xếp hạng và trích dẫn. Giải thích đầy đủ ở [rag_giai_thich.md](rag_giai_thich.md).
 
-**Câu trả lời mẫu cho "RAG liên quan KB thế nào?":** KB là nguồn duy nhất của RAG. Neo4j giữ cấu trúc (yếu tố nguy cơ → can thiệp → đoạn bằng chứng) còn vector của cùng 373 đoạn đó nằm trong bộ nhớ. Câu hỏi được tìm bằng vector, rồi đồ thị quyết định đoạn nào được ưu tiên. Mọi câu trả lời đều trích được về nguồn.
+**Câu trả lời mẫu cho "RAG liên quan KB thế nào?":** KB là nguồn duy nhất của RAG. Neo4j giữ cấu trúc (yếu tố nguy cơ → can thiệp → đoạn bằng chứng) còn vector của cùng 381 đoạn đó nằm trong bộ nhớ. Câu hỏi được tìm bằng vector, rồi đồ thị quyết định đoạn nào được ưu tiên. Mọi câu trả lời đều trích được về nguồn.
 
 ## Phần 3 - Hệ đa Agent (3-4 phút)
 
-Ở thanh bên nhập **hồ sơ nguy cơ cao** rồi bấm "Phân tích hồ sơ": tuổi 62, chiều cao/cân nặng cho BMI 34, huyết áp 150, đường huyết 135, có cholesterol cao, hút thuốc, ít vận động, sức khỏe tổng quát 4, khó đi lại, từng có bệnh tim. Kết quả mong đợi: xác suất khoảng 56%, mức Cao, bước tiếp theo "chuyển bác sĩ".
+Ở thanh bên nhập **hồ sơ nguy cơ cao** rồi bấm "Phân tích hồ sơ": tuổi 62, chiều cao/cân nặng cho BMI 34, huyết áp 150, có cholesterol cao, hút thuốc, ít vận động, sức khỏe tổng quát 4, khó đi lại, từng có bệnh tim. Kết quả mong đợi: xác suất khoảng 60%, mức Cao, bước tiếp theo "chuyển bác sĩ".
 
 **Chỉ ra 3 vai trò** (trong `trace.steps` mỗi bước có trường `agent`; `scripts/demo.py` in sẵn bảng này):
 
 | Agent | Việc làm trong lần chạy |
 |---|---|
-| **Agent chẩn đoán** | `risk_model`: MLP cho xác suất 56%; `feature_explainer`: đặc trưng nào đẩy nguy cơ lên |
-| **Agent tư vấn** | `retriever`: lấy 3 đoạn từ KB Neo4j; `recommender`: khuyến nghị có trích dẫn; `explainer`: giải thích kết quả |
-| **Agent điều phối** | `safety_guard`: bộ luật an toàn; `support_policy`: Q-learning chọn bước tiếp theo; `what_if`: mô phỏng đổi lối sống; điều phối thứ tự và ghi lỗi |
+| **Agent chẩn đoán** | `risk_model`: xác suất khoảng 60%; `feature_explainer`: đặc trưng nào đẩy nguy cơ lên |
+| **Agent tư vấn** | `retriever`: lấy 3 đoạn từ KB Neo4j; `recommender`: một danh sách việc nên làm, việc có nghiên cứu thì kèm mức giảm và nguồn; `explainer`: giải thích kết quả |
+| **Agent điều phối** | `safety_guard`: bộ luật an toàn; `support_policy`: Q-learning chọn bước tiếp theo; điều phối thứ tự và ghi lỗi |
 
-Sau đó chạy **hồ sơ nguy cơ thấp** (tuổi 28, BMI 21, huyết áp 112, đường huyết 88, vận động, ăn rau và trái cây): xác suất gần 0, bước tiếp theo "tư vấn định kỳ", cho thấy hệ thống không chuyển bác sĩ không cần thiết.
+Sau đó chạy **hồ sơ nguy cơ thấp** (tuổi 28, BMI 21, huyết áp 112, vận động, ăn rau và trái cây): xác suất gần 0, bước tiếp theo "tư vấn định kỳ", cho thấy hệ thống không chuyển bác sĩ không cần thiết.
 
 ## Câu hỏi giảng viên có thể hỏi
 
@@ -89,4 +89,4 @@ Sau đó chạy **hồ sơ nguy cơ thấp** (tuổi 28, BMI 21, huyết áp 112
 - **Nếu Neo4j hỏng?** Lỗi kết nối lúc khởi tạo khiến dịch vụ phân tích chưa sẵn sàng (API trả 503), không chuyển sang JSON. Cần khởi động lại Neo4j rồi khởi động lại API. Nếu chỉ truy vấn liên kết đồ thị bị lỗi sau khi đã khởi tạo, truy xuất tiếp tục bằng chỉ mục ngữ nghĩa trong bộ nhớ.
 - **Nếu một agent lỗi?** Lỗi mô hình không trả xác suất giả. Lỗi tư vấn dùng nội dung dự phòng và được ghi vào `degraded`. Lỗi bộ luật chuyển sang "cần bác sĩ đánh giá".
 - **Chat có dùng LLM không?** Không. Câu trả lời ghép từ các đoạn tài liệu truy xuất được, nên không bịa nội dung ngoài KB. Đổi lại văn phong là trích đoạn, không mượt như LLM.
-- **Hạn chế đã biết:** KB nhỏ (33 nguồn); bộ câu hỏi đánh giá RAG do nhóm tự soạn, chưa có bác sĩ duyệt; Q-learning huấn luyện trên phản hồi mô phỏng.
+- **Hạn chế đã biết:** KB nhỏ (39 nguồn); bộ câu hỏi đánh giá RAG do nhóm tự soạn, chưa có bác sĩ duyệt; Q-learning huấn luyện trên phản hồi mô phỏng.

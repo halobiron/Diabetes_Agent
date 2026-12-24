@@ -1,5 +1,3 @@
-import type { PatientInput } from "@/types/healthcare";
-
 export const SYMPTOM_QUESTIONS = [
   ["polyuria", "Đi tiểu nhiều"],
   ["polydipsia", "Khát nước nhiều"],
@@ -20,10 +18,3 @@ export const SYMPTOM_QUESTIONS = [
 export type SymptomKey = typeof SYMPTOM_QUESTIONS[number][0];
 export type SymptomInput = Record<SymptomKey, boolean | null>;
 export const EMPTY_SYMPTOMS = Object.fromEntries(SYMPTOM_QUESTIONS.map(([key]) => [key, null])) as SymptomInput;
-
-export function symptomInputError(form: PatientInput): string | null {
-  if (form.screening_mode !== "symptoms") return null;
-  if (form.age != null && form.age > 90) return "Mô hình triệu chứng chỉ được khảo sát đến 90 tuổi. Bạn có thể chọn hồ sơ lối sống.";
-  const remaining = SYMPTOM_QUESTIONS.filter(([key]) => typeof form.symptoms?.[key] !== "boolean").length;
-  return remaining ? `Còn ${remaining}/14 mục triệu chứng chưa có câu trả lời Có/Không. Bạn có thể bổ sung hoặc chọn hồ sơ lối sống.` : null;
-}

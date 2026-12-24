@@ -158,20 +158,12 @@ export type AgentTrace = {
   } | null;
 };
 
-export type WhatIfScenario = {
-  key: string;
-  label: string;
-  probability_after: number;
-  change: number;
-  risk_after: RiskLevel;
-  evidence: Citation[];
-};
+/** Mức giảm nguy cơ mắc tiểu đường típ 2 do một nghiên cứu công bố; `percent_max` khi nguồn ghi một khoảng. */
+type Effect = { percent: number; percent_max: number | null; per: string | null; study: string; citation: Citation };
 
-export type WhatIfResult = {
-  probability_before: number;
-  scenarios: WhatIfScenario[];
-  combined: WhatIfScenario | null;
-};
+/** Một việc trong danh sách agent soạn. `safety` là lời của luật an toàn. */
+export type Action = { id: string | null; kind: "safety" | "advice" | "measure"; text: string; detail: string | null; effect: Effect | null };
+export type Measure = Action & { id: string; effect: Effect };
 
 export type ModelMetadata = {
   task?: "symptoms";
@@ -197,11 +189,10 @@ export type PredictionResult = {
   retrieved_context: RetrievedContext[];
   safety: SafetyResult;
   evidence_trail: EvidenceTrailItem[];
-  what_if: WhatIfResult | null;
   trace: AgentTrace;
   degraded: { component: string; error: string }[];
   explanation: string;
-  recommendation: string;
+  actions: Action[];
   model: ModelMetadata;
   measurement_scales: MeasurementScale[];
 };
@@ -227,6 +218,7 @@ type AssessmentRecord = {
     timestamp: string;
     probability: number;
     risk: RiskLevel;
+    model_version?: string;
   };
 };
 
@@ -239,6 +231,7 @@ export type PatientMemory = {
   prediction_comparison: {
     /** null khi hai lần không cùng phiên bản mô hình. */
     probability_delta: number | null;
+    current_model_version: string;
   } | null;
 };
 

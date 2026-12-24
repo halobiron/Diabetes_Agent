@@ -1,6 +1,6 @@
 # Đánh giá truy xuất RAG, ngưỡng liên quan và độ trễ
 
-KB `corpus-2026-12-23` (33 nguồn, 373 đoạn, trong đó 105 đoạn tiếng Anh), mô hình nhúng `BAAI/bge-m3`, đo ngày 23/12/2026. Số liệu thô: [retrieval_eval.json](retrieval_eval.json), [latency.json](latency.json), [neo4j_verification.json](neo4j_verification.json). Cách truy xuất hoạt động: [rag_giai_thich.md](rag_giai_thich.md).
+KB `corpus-2026-12-24` (39 nguồn, 381 đoạn, trong đó 113 đoạn tiếng Anh), mô hình nhúng `BAAI/bge-m3`, đo ngày 24/12/2026. Số liệu thô: [retrieval_eval.json](retrieval_eval.json), [latency.json](latency.json), [neo4j_verification.json](neo4j_verification.json). Cách truy xuất hoạt động: [rag_giai_thich.md](rag_giai_thich.md).
 
 ## 1. Bộ câu hỏi và nhãn
 
@@ -23,9 +23,9 @@ Bộ độc lập do một agent riêng viết mà không đọc mã nguồn, KB
 
 | | Có dấu | Không dấu |
 |---|---|---|
-| 28 câu trong phạm vi: hit@3 / MRR | 27/28 / 0,786 | 27/28 / 0,780 |
+| 28 câu trong phạm vi: hit@3 / MRR | 26/28 / 0,774 | 26/28 / 0,768 |
 | 58 câu cụ thể: hit@3 / MRR | 53/58 / 0,888 | 50/58 / 0,828 |
-| 33 câu chéo ngôn ngữ: hit@3 / MRR | 29/33 / 0,818 | 26/33 / 0,732 |
+| 33 câu chéo ngôn ngữ: hit@3 / MRR | 29/33 / 0,818 | 25/33 / 0,722 |
 | 15 câu chéo ngôn ngữ kiểm chứng: hit@3 / MRR | 15/15 / 0,967 | 14/15 / 0,900 |
 | 48 câu chéo ngôn ngữ: báo nhầm là không có | 1/48 | 1/48 |
 | 8 câu tài liệu không có: nói rõ là không có | 3/8 | 1/8 |
@@ -41,12 +41,13 @@ Bộ độc lập do một agent riêng viết mà không đọc mã nguồn, KB
   | 30 câu thường: báo nhầm | 0/30 | 1/30 | 1/30 |
 
   Kiểm định chéo trên 314 câu ví dụ: sót khoảng 3% câu nguy hiểm, báo nhầm khoảng 6% câu thường. Câu ví dụ và câu kiểm tra do cùng một người soạn, nên khi dùng thật có thể kém hơn.
-- **Bộ độc lập:** 26/40 câu có đoạn trả lời trực tiếp trong 3 đoạn đầu (một lượt, do một agent chấm, không mù). Khi KB tăng từ 280 lên 373 đoạn, 31 câu giữ nguyên 3 đoạn đầu; 9 câu thay đổi được đọc lại, chỉ h22 đổi kết quả (đạt → chưa đạt). Chưa đạt: h02, h14, h15, h16, h19, h20, h21, h22, h25, h26, h29, h30, h36, h40.
+- **Bộ độc lập:** 26/40 câu có đoạn trả lời trực tiếp trong 3 đoạn đầu (một lượt, do một agent chấm, không mù). Khi KB tăng từ 280 lên 373 đoạn, 31 câu giữ nguyên 3 đoạn đầu; 9 câu thay đổi được đọc lại, chỉ h22 đổi kết quả (đạt → chưa đạt). Từ 373 lên 381 đoạn, 36 câu giữ nguyên; 4 câu thay đổi (h05, h17, h23, h25) được đọc lại, không câu nào đổi kết quả: h25 nay có câu trả lời cho ý "có giảm không" nhưng vẫn thiếu ý "bao lâu". Chưa đạt: h02, h14, h15, h16, h19, h20, h21, h22, h25, h26, h29, h30, h36, h40.
   - h22 ("Anh ruột tôi mới phát hiện bị bệnh đường…") mất đoạn sàng lọc có nhắc anh chị em ruột vì chữ "anh" nay có trong 6 đoạn, vừa quá ngưỡng từ hiếm (5). Đếm từ hiếm chỉ trên bản tiếng Việt gốc hoặc đếm riêng từng ngôn ngữ thì lấy lại được đoạn này, nhưng làm kém bộ chéo ngôn ngữ (29/33 → 27/33) hoặc bộ câu cụ thể (MRR 0,888 → 0,862), nên giữ nguyên.
 - **Nhận yếu tố nguy cơ bằng tên và alias trong KB:** đúng 22/30 câu có nhắc yếu tố, khớp hoàn toàn 25/40 câu, thừa một yếu tố ở 8/40 câu.
-- **Liều thuốc:** 4 đoạn có hướng dẫn liều bị ẩn, không đoạn nào lọt ra ở 3 câu hỏi về liều.
-- **Luồng đánh giá bệnh nhân:** thêm 6 nguồn tiếng Anh không làm đổi đoạn trích nào ở 192 tổ hợp mức nguy cơ và yếu tố nguy cơ; mọi đoạn trích đạt ít nhất 0,639.
+- **Liều thuốc:** 5 đoạn có hướng dẫn liều bị ẩn, không đoạn nào lọt ra ở 3 câu hỏi về liều.
+- **Luồng đánh giá bệnh nhân:** thêm 6 nguồn nghiên cứu không làm đổi đoạn trích nào ở 192 tổ hợp mức nguy cơ và yếu tố nguy cơ; mọi đoạn trích đạt ít nhất 0,65.
 - **Chuyển sang KB 373 đoạn:** 28 câu trong phạm vi mất câu q20 (số người mắc theo WHO, đoạn đúng đứng thứ năm, thiếu 0,002 điểm); 58 câu cụ thể mất s22 và s55. Nhãn của s09, s11, s23 được thêm từ khóa tiếng Anh vì đoạn tiếng Anh cũng trả lời đúng. Ba câu "tài liệu không có" (trầm cảm, yoga, nhổ răng) nay đã có tài liệu nên được thay bằng câu khác; số ở dòng đó không so được với bản trước.
+- **Chuyển sang KB 381 đoạn:** 28 câu trong phạm vi mất thêm q07 (giảm cân): đoạn của nghiên cứu năm 2006 đứng trên và đẩy đoạn có nhãn từ hạng ba xuống hạng tư. Nhãn được giữ nguyên. Số câu độc lập có đoạn tiếng Anh trong ba đoạn đầu tăng từ 7/40 lên 9/40.
 
 ## 3. Ngưỡng và mức cộng điểm
 
@@ -124,13 +125,13 @@ Ba hồ sơ và ba câu hỏi, mỗi cái gửi 10 lần sau khi khởi động;
 
 | Đường | Trung bình | Trung vị | p95 | Lớn nhất |
 |---|---|---|---|---|
-| `/v1/predict` | 231,4 ms | 287,4 ms | 340,5 ms | 404,8 ms |
-| `/v1/chat` | 23,4 ms | 23,8 ms | 33,5 ms | 38,0 ms |
+| `/v1/predict` | 79,1 ms | 77,6 ms | 98,2 ms | 101,4 ms |
+| `/v1/chat` | 21,7 ms | 22,7 ms | 26,9 ms | 32,7 ms |
 
-- **Dao động lớn giữa các lần đo.** Hai lần đo khác cùng ngày cho trung bình 448,5 và 335,2 ms ở `/v1/predict`, 51,9 và 40,6 ms ở `/v1/chat`. Chỉ nên đọc các số này như bậc độ lớn.
-- **Yêu cầu đầu tiên** sau khi khởi động mất khoảng 19 giây vì phải nạp mô hình nhúng, đọc KB và dựng chỉ mục. Mỗi tiến trình chỉ mất một lần.
-- **Trên máy chỉ có CPU** (như bản triển khai App Runner), dựng chỉ mục là phần chậm nhất: đo được 77 ms mỗi văn bản với 10 luồng CPU, nên 2.306 vector mất khoảng 3 phút, so với khoảng 2 phút khi KB có 280 đoạn (1.612 vector). Đây là ước lượng từ phép đo đó; App Runner cấp ít vCPU hơn nên sẽ lâu hơn. Trong lúc này `/health` vẫn trả 200 với trạng thái `starting`.
-- **Phần tốn nhất** của `/v1/predict` là mô phỏng "nếu thay đổi" (138 ms), giải thích đặc trưng (38 ms) và truy xuất (25 ms). Hồ sơ huyết áp cao chỉ mất 91 ms vì bỏ qua mô phỏng.
+- **Dao động lớn giữa các lần đo.** Ba lần đo ngày 23/12/2026 cho trung bình 231,4, 335,2 và 448,5 ms ở `/v1/predict` (khi còn mô phỏng "nếu thay đổi" và câu hỏi `followup`, đã bỏ ngày 24/12/2026), 23,4, 40,6 và 51,9 ms ở `/v1/chat`. Chỉ nên đọc các số này như bậc độ lớn.
+- **Yêu cầu đầu tiên** sau khi khởi động mất 15,6 giây (lần đo ngày 23/12/2026: khoảng 19 giây) vì phải nạp mô hình nhúng, đọc KB và dựng chỉ mục. Mỗi tiến trình chỉ mất một lần.
+- **Trên máy chỉ có CPU** (như bản triển khai App Runner), dựng chỉ mục là phần chậm nhất: đo được 77 ms mỗi văn bản với 10 luồng CPU, nên 2.352 vector mất khoảng 3 phút, so với khoảng 2 phút khi KB có 280 đoạn (1.612 vector). Đây là ước lượng từ phép đo đó; App Runner cấp ít vCPU hơn nên sẽ lâu hơn. Trong lúc này `/health` vẫn trả 200 với trạng thái `starting`.
+- **Phần tốn nhất** của `/v1/predict` là giải thích đặc trưng (30 ms), truy xuất (22 ms) và lưu hồ sơ (11 ms).
 - Khi bật Gemini, mỗi đánh giá thường mất 2–10 giây. Đây không phải kiểm thử tải.
 
 ## 6. Giới hạn

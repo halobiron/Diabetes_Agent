@@ -1,10 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import type { Mood } from "@/lib/reactions";
 
 export type CastId = "tiep" | "mo" | "nho" | "chung" | "luat" | "goi";
-export type Mood = "neutral" | "happy" | "worried" | "think" | "talk" | "wave";
 
 type CastMember = {
   id: CastId;
@@ -22,7 +22,7 @@ export const CAST: Record<CastId, CastMember> = {
   nho: { id: "nho", name: "Bà Nhớ", role: "Lịch sử đánh giá của bạn", ink: "#8a2f6b", tint: "#f6d8ea" },
   chung: { id: "chung", name: "Cô Chứng", role: "Truy xuất bằng chứng", ink: "#1b6b4d", tint: "#cdeedd" },
   luat: { id: "luat", name: "Chú Luật", role: "Luật an toàn", ink: "#b3261e", tint: "#ffd5d0" },
-  goi: { id: "goi", name: "Bạn Gợi", role: "Khuyến nghị, what-if", ink: "#0b6b86", tint: "#cdebf4" },
+  goi: { id: "goi", name: "Bạn Gợi", role: "Khuyến nghị, bước tiếp theo", ink: "#0b6b86", tint: "#cdebf4" },
 };
 
 /** Mỗi thành phần phía API do nhân vật nào phụ trách. */
@@ -36,7 +36,6 @@ export const COMPONENT_CAST: Record<string, { cast: CastId; label: string }> = {
   safety_guard: { cast: "luat", label: "Kiểm tra luật an toàn" },
   recommender: { cast: "goi", label: "Soạn khuyến nghị" },
   support_policy: { cast: "goi", label: "Policy học tăng cường" },
-  what_if: { cast: "goi", label: "Mô phỏng nếu thay đổi" },
 };
 
 const SKIN = "#f6c9a6";
@@ -70,7 +69,7 @@ export function Avatar({
       width={size}
       height={size}
       aria-hidden="true"
-      className={clsx("avatar shrink-0 overflow-visible", working && "avatar-working", happy && "avatar-hop", className)}
+      className={clsx("avatar shrink-0 overflow-visible", working && "avatar-working", className)}
     >
       <circle cx="32" cy="32" r="32" fill={m.tint} />
       <g className="av-breathe">
@@ -171,128 +170,5 @@ export function Avatar({
         </g>
       ) : null}
     </svg>
-  );
-}
-
-/** Quan sát phần tử đã vào khung nhìn chưa (chỉ kích hoạt một lần). */
-export function useInView<T extends Element>(): [React.RefObject<T | null>, boolean] {
-  const ref = useRef<T | null>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || seen) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setSeen(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setSeen(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.25 },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [seen]);
-  return [ref, seen];
-}
-
-/** Gõ chữ từng ký tự; tôn trọng prefers-reduced-motion. */
-function useTypewriter(text: string, run = true, charsPerSecond = 55): { shown: string; done: boolean } {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    if (!run) {
-      setCount(0);
-      return;
-    }
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setCount(text.length);
-      return;
-    }
-    setCount(0);
-    const timer = window.setInterval(() => {
-      setCount((value) => {
-        if (value >= text.length) {
-          window.clearInterval(timer);
-          return value;
-        }
-        return value + 1;
-      });
-    }, 1000 / charsPerSecond);
-    return () => window.clearInterval(timer);
-  }, [text, run, charsPerSecond]);
-  return { shown: text.slice(0, count), done: count >= text.length };
-}
-
-/** Nhân vật nói: avatar + bóng thoại. Có `text` thì gõ chữ và nhép miệng khi đang nói. */
-export function Say({
-  id,
-  text,
-  children,
-  mood = "neutral",
-  size = 56,
-  run = true,
-  className,
-}: {
-  id: CastId;
-  text?: string;
-  children?: ReactNode;
-  mood?: Mood;
-  size?: number;
-  run?: boolean;
-  className?: string;
-}) {
-  const m = CAST[id];
-  const typed = useTypewriter(text ?? "", run && text !== undefined);
-  const speaking = text !== undefined && run && !typed.done;
-
-  return (
-    <div className={clsx("flex items-end gap-3", className)}>
-      <Avatar id={id} size={size} mood={speaking ? "talk" : mood} />
-      <div className="min-w-0 max-w-prose">
-        <div className="mb-1 text-sm font-semibold" style={{ color: m.ink }}>{m.name}</div>
-        <div className="bubble rounded-2xl rounded-bl-sm border-2 bg-panel px-4 py-3 text-base leading-7 text-ink" style={{ borderColor: `${m.ink}55` }}>
-          {text !== undefined ? (
-            <>
-              <span className="sr-only">{text}</span>
-              <span aria-hidden="true">
-                {typed.shown}
-                {speaking ? <span className="caret" /> : null}
-              </span>
-            </>
-          ) : (
-            children
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Bóng thoại không kèm avatar, dùng khi nhân vật nói nhiều câu liên tiếp. */
-export function Bubble({ id, children, className }: { id: CastId; children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={clsx("bubble rounded-2xl border-2 bg-panel px-4 py-3 text-base leading-7 text-ink [overflow-wrap:anywhere]", className)}
-      style={{ borderColor: `${CAST[id].ink}55` }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Con dấu mực của nhân vật; nghiêng nhẹ như đóng bằng tay. */
-export function Seal({ id, children, tilt = -4, className }: { id: CastId; children: ReactNode; tilt?: number; className?: string }) {
-  const m = CAST[id];
-  return (
-    <span
-      className={clsx("inline-block rounded-lg border-[3px] border-double px-3 py-1 text-sm font-bold uppercase tracking-wide", className)}
-      style={{ color: m.ink, borderColor: m.ink, transform: `rotate(${tilt}deg)` }}
-    >
-      {children}
-    </span>
   );
 }

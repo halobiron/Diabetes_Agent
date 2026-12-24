@@ -14,7 +14,7 @@ Mỗi luật có mã, tên, nhóm, mức ưu tiên (số lớn hơn = quan trọ
 | BP-LOW-90 | 70 | Huyết áp tâm thu 70–89 | prompt_clinician_followup |
 | PRED-HIGH | 60 | Mức High theo ngưỡng của mô hình đang dùng (`risk_bands`) | prompt_clinician_followup |
 
-Khi chỉ có PRED-HIGH kích hoạt, hệ thống vẫn đưa kịch bản "nếu thay đổi" và câu hỏi bổ sung; khi có số đo nguy hiểm hoặc luật an toàn bị lỗi thì không.
+Khi chỉ có PRED-HIGH kích hoạt, danh sách việc nên làm vẫn kèm các việc có mức giảm đã công bố; khi có số đo nguy hiểm hoặc luật an toàn bị lỗi thì không.
 
 Luật huyết áp thấp nâng `escalation` nhưng không đổi `effective_risk` (nguy cơ đái tháo đường).
 

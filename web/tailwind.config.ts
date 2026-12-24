@@ -12,25 +12,23 @@ const config: Config = {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
       colors: {
-        canvas: "#f2f5fb",
+        canvas: "#f4f6f8",
         panel: "#ffffff",
-        panelMuted: "#e7e9f5",
-        borderSoft: "rgba(40,30,110,0.12)",
-        ink: "#1c1a3a",
-        muted: "#55527a",
-        success: "#1b7a4b",
-        warning: "#9a5b07",
-        danger: "#b0372b",
-        info: "#4b3fa8",
-        infoSoft: "#e7e4f8",
-        onAccent: "#ffffff",
-      },
-      boxShadow: {
-        console: "0 1px 2px rgba(40,30,110,0.06), 0 8px 24px -12px rgba(40,30,110,0.12)",
+        ink: "#16243a",
+        muted: "#53627a",
+        line: "#d8dfe8",
+        /** Viền ô nhập và nút: đủ 3:1 trên nền trắng. */
+        control: "#8794a8",
+        primary: { DEFAULT: "#1d5aa8", dark: "#174a8b", soft: "#e7eff9" },
+        // Ba mức nguy cơ. `text` là bản đậm hơn của vàng để đọc được trên nền sáng.
+        low: { DEFAULT: "#1b7a4b", soft: "#e4f2ea", text: "#14613b" },
+        med: { DEFAULT: "#d79a1e", soft: "#fbf0d9", text: "#85560a" },
+        high: { DEFAULT: "#b5382a", soft: "#fcecea", text: "#b5382a" },
       },
     },
   },
   plugins: [],
 };
 
-export default config;
+// Tailwind 3 clears require.cache on reload, but Node caches ES modules separately.
+module.exports = config;

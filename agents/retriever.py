@@ -5,6 +5,7 @@ import numpy as np
 
 from tools.accents import EVERYDAY_WORDS, WORD, AccentRestorer
 from tools.chat_triage import REPLIES, ChatTriage
+from tools.measures import has_factor, measures_for
 from tools.neo4j_kb import KnowledgeGraph, create_driver
 from tools.semantic_embeddings import SemanticEmbeddingModel
 from tools.vietnamese import RISK_LABELS
@@ -223,6 +224,7 @@ class RetrievalAgent:
         # Chat questions are matched against each risk factor's name and KB `aliases`, so the
         # vocabulary is knowledge-base data; factors without a model key are found as well.
         terms = self.kb.risk_factor_terms()
+        self.interventions = self.kb.interventions()
         # Model feature -> display name, for the factors the model knows.
         self.factor_names = {row["key"]: row["name"] for row in terms.values() if row["key"]}
         self.factor_patterns = {
@@ -328,7 +330,7 @@ class RetrievalAgent:
         if not self.ids:
             return []
 
-        factors = self._risk_factors(feature_explanation)
+        factors = self._risk_factors(feature_explanation, patient_data)
         queries = [self._query_text(risk, factors)]
         if broaden:
             queries.append(BROAD_QUERY)
@@ -475,11 +477,26 @@ class RetrievalAgent:
             "lang": item.get("lang"),
         }
 
-    def _risk_factors(self, feature_explanation):
+    def measures(self, patient):
+        """KB interventions with a published risk reduction that fit the patient, with the source."""
+        measures = []
+        for item in measures_for(self.interventions, patient):
+            effect = dict(item["effect"])
+            citation = self.citation(effect.pop("evidence_id"))
+            measures.append({**item, "effect": {**effect, "citation": citation}})
+        return measures
+
+    def _risk_factors(self, feature_explanation, patient):
+        """Factors that raise the estimate, minus those the patient's own answers rule out."""
         factors = []
         for item in feature_explanation.get("features", []):
             feature = item["feature"]
-            if feature in self.factor_names and item["impact"] > 0 and feature not in factors:
+            if (
+                feature in self.factor_names
+                and item["impact"] > 0
+                and feature not in factors
+                and has_factor(patient, feature) is not False
+            ):
                 factors.append(feature)
         return factors
 

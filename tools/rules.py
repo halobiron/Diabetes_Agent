@@ -177,6 +177,11 @@ def only_predicted(safety):
     return bool(rules) and all(rule["category"] == "prediction" for rule in rules)
 
 
+def no_measured_danger(safety):
+    """Prevention advice may show: it must not distract from a dangerous reading or a failed check."""
+    return safety["escalation"] == "routine_followup" or only_predicted(safety)
+
+
 def measurement_outcome(patient, risk):
     """Outcome of the measurement rules alone, for when the full safety check has failed.
 

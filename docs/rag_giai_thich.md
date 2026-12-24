@@ -4,17 +4,17 @@ Tài liệu này dùng để trả lời câu hỏi "RAG và KB liên quan với
 
 ## 1. KB chứa gì
 
-KB được xây từ 33 tài liệu y khoa: hai hướng dẫn năm 2020 của Bộ Y tế (QĐ 5481 về ĐTĐ típ 2, QĐ 3087 về tiền ĐTĐ), cẩm nang của HCDC, bản tóm tắt của WHO (tiếng Anh), 4 tờ thông tin tiếng Việt của NDSS (Úc), 6 bài của Vinmec và 13 bài của các bệnh viện khác và báo Sức khỏe & Đời sống (ăn uống, thai kỳ, bàn chân, insulin, vắc xin, đi máy bay), 1 trang tiếng Anh của CDC về sức khỏe tinh thần và 5 trang tiếng Anh của NIDDK (răng miệng, mắt, thận, bàng quang, lối sống).
+KB được xây từ 39 tài liệu y khoa: hai hướng dẫn năm 2020 của Bộ Y tế (QĐ 5481 về ĐTĐ típ 2, QĐ 3087 về tiền ĐTĐ), cẩm nang của HCDC, bản tóm tắt của WHO (tiếng Anh), 4 tờ thông tin tiếng Việt của NDSS (Úc), 6 bài của Vinmec và 13 bài của các bệnh viện khác và báo Sức khỏe & Đời sống (ăn uống, thai kỳ, bàn chân, insulin, vắc xin, đi máy bay), 1 trang tiếng Anh của CDC về sức khỏe tinh thần, 5 trang tiếng Anh của NIDDK (răng miệng, mắt, thận, bàng quang, lối sống), bản tin của WHO về bỏ thuốc lá và 5 bản tóm tắt nghiên cứu trên PubMed (giảm cân, vận động, rau và trái cây, huyết áp).
 
 | Thành phần | Số lượng | Lưu ở đâu | Vai trò |
 |---|---|---|---|
-| Đoạn bằng chứng (`Evidence`) | 373 | Neo4j (vector giữ trong bộ nhớ) | Văn bản gốc để trích dẫn |
-| Thực thể (`Entity`) | 20 | Neo4j | Bệnh, yếu tố nguy cơ, xét nghiệm, can thiệp |
-| Quan hệ | 35 | Neo4j | Nối thực thể với nhau, mỗi quan hệ trỏ về đoạn bằng chứng |
-| Nguồn (`Source`) | 33 | Neo4j | Tên, nhà xuất bản, năm, đường dẫn |
+| Đoạn bằng chứng (`Evidence`) | 381 | Neo4j (vector giữ trong bộ nhớ) | Văn bản gốc để trích dẫn |
+| Thực thể (`Entity`) | 23 | Neo4j | Bệnh, yếu tố nguy cơ, xét nghiệm, can thiệp |
+| Quan hệ | 43 | Neo4j | Nối thực thể với nhau, mỗi quan hệ trỏ về đoạn bằng chứng |
+| Nguồn (`Source`) | 39 | Neo4j | Tên, nhà xuất bản, năm, đường dẫn |
 
 Hai nơi lưu có hai việc khác nhau:
-- **Chỉ mục vector trong bộ nhớ:** 373 vector bge-m3 cho các đoạn; chat dùng thêm 1.264 vector cho từng cặp câu của đoạn tiếng Việt và 669 vector cho bản dịch của đoạn tiếng Anh, dựng lúc khởi động, tìm đoạn văn có nghĩa gần với câu hỏi bằng một phép nhân ma trận.
+- **Chỉ mục vector trong bộ nhớ:** 381 vector bge-m3 cho các đoạn; chat dùng thêm 1.264 vector cho từng cặp câu của đoạn tiếng Việt và 707 vector cho bản dịch của đoạn tiếng Anh, dựng lúc khởi động, tìm đoạn văn có nghĩa gần với câu hỏi bằng một phép nhân ma trận.
 - **Nguồn web, PDF và đa ngôn ngữ:** đoạn từ web và từ PDF (Bộ Y tế, HCDC, NDSS) cùng nằm trong một chỉ mục; bge-m3 là mô hình đa ngôn ngữ nhưng chấm đoạn khác ngôn ngữ với câu hỏi thấp hơn khoảng 0,046 điểm. Vì vậy lúc thu thập, mỗi đoạn tiếng Anh được dịch máy sang tiếng Việt (`VietAI/envit5-translation`) và chat tìm trên cả hai bản. Mỗi nguồn lưu `lang`; đoạn không phải tiếng Việt được đánh dấu "(nguồn tiếng Anh)" trong câu trả lời và bằng nhãn EN ở giao diện. Người dùng luôn thấy nguyên văn, không thấy bản dịch máy, vì bản dịch có thể sai.
 - **Neo4j (đồ thị):** cho biết yếu tố nguy cơ nào dẫn tới can thiệp hay xét nghiệm nào, và đoạn bằng chứng nào chứng minh quan hệ đó.
 
@@ -25,7 +25,7 @@ Câu hỏi
   │ 0. câu không dấu: khôi phục dấu theo từ và cặp từ trong KB (chỉ chat)
   │ 1. nhúng bằng BAAI/bge-m3 (GPU: fp16)
   ▼
-Ma trận vector: độ tương đồng cosine với 373 đoạn; ở chat, lấy điểm cao hơn
+Ma trận vector: độ tương đồng cosine với 381 đoạn; ở chat, lấy điểm cao hơn
 giữa cả đoạn và cặp câu khớp nhất trong đoạn
   │ 2. bỏ đoạn có điểm < 0.55 (chat; luồng bệnh nhân 0.5)
   ▼
@@ -77,7 +77,7 @@ Nếu không có đoạn nào đạt ngưỡng, hệ thống từ chối trả l
 - Hệ thống không phân biệt câu hỏi "ảnh hưởng thế nào" với câu hỏi "nên làm gì": nó dùng mọi liên kết đồ thị của yếu tố nguy cơ. Đã thử nhận ý định bằng từ khóa và bằng embedding, nhưng không cách nào cho câu trả lời tốt hơn (xem [đánh giá truy xuất, mục 4](danh_gia_truy_xuat_va_do_tre.md)). Vì vậy, với câu hỏi "nên làm gì", đôi khi một đoạn nói về nguy cơ chen vào top 3.
 - Yếu tố nguy cơ được nhận ra bằng alias trong KB, khớp nguyên từ. Trên bộ kiểm tra độc lập, alias nhận đúng 22/30 yếu tố; còn sót các cách nói như "cao máu", "70 ký", "150/95". Bổ sung alias là sửa dữ liệu KB, không phải sửa code.
 - Độ liên quan chỉ do embedding quyết định. Bộ câu hỏi đánh giá do nhóm tự soạn, chưa có bác sĩ duyệt.
-- KB nhỏ (33 nguồn), không thay thế tư vấn y tế.
+- KB nhỏ (39 nguồn), không thay thế tư vấn y tế.
 - Ngưỡng BMI trong KB là 23 kg/m² theo Bộ Y tế. Các bài Vinmec còn nêu 25 và 35 cho các mục đích khác.
 
 ## 6. Cách chạy

@@ -118,6 +118,9 @@ def test_graph_error_at_query_time_degrades_to_semantic_only(knowledge_graph):
         def risk_factor_terms(self):
             return knowledge_graph.risk_factor_terms()
 
+        def interventions(self):
+            return knowledge_graph.interventions()
+
         def all_evidence(self):
             return knowledge_graph.all_evidence()
 
@@ -140,13 +143,13 @@ def test_evidence_status_levels():
 
 def test_recommendation_cites_numbered_sources(retriever):
     contexts = retriever.retrieve({"bp": 120}, "High", FEATURES)
-    text = RecommendationAgent()._fallback_recommendation({}, "High", contexts)
+    text = RecommendationAgent().recommend({}, "High", contexts)["text"]
 
     assert "[1]" in text and "Nguồn tham khảo:" in text and contexts[0]["source_title"] in text
 
 
 def test_recommendation_admits_missing_evidence():
-    text = RecommendationAgent()._fallback_recommendation({}, "Medium", [])
+    text = RecommendationAgent().recommend({}, "Medium", [])["text"]
 
     assert "Chưa truy xuất được bằng chứng hướng dẫn đủ phù hợp" in text
     assert "Nguồn tham khảo:" not in text

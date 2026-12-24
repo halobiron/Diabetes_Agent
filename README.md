@@ -28,7 +28,7 @@ Local healthcare AI prototype: **model training**, **multi-agent orchestration**
 
 | Intake | Result |
 |--------|--------|
-| ![Step-by-step intake form](report/images/ui_1.png) | ![Risk level, next step and grouped follow-up questions](report/images/ui_2a.png) |
+| ![Intake form with a 3D figure that follows the answers](report/images/ui_1.png) | ![Risk level shown as people out of 100, next step, and actions with their published risk reduction](report/images/ui_2a.png) |
 
 | Q&A with citations | Knowledge graph |
 |--------------------|-----------------|
@@ -225,14 +225,14 @@ shows the profile ID, measurement comparison, probability difference and previou
 Probabilities are compared only for the same known model version; differences do not
 confirm clinical improvement or disease progression. Both advice agents receive the same
 history through a shared formatter, including their built-in fallbacks. Save the profile
-ID to reuse it after reloading; clear it with
-**Hồ sơ mới** when assessing someone else. Existing records remain intact; records
+ID to reuse it after reloading; clear the ID
+field or enter another ID when assessing someone else. Existing records remain intact; records
 without a profile ID are never automatically linked to a new patient. The existing
 Chroma collection and embedding format are retained; history lookup uses metadata.
 
 On the intake form, enter an ID and press Enter or leave the field to load the latest
 saved inputs. The form opens directly for editing; change only what needs updating,
-then continue to review and submit. Switching IDs clears the previous patient's values.
+then submit from any step. Switching IDs clears the previous patient's values.
 A late lookup response cannot replace a newer selection. Leave the ID empty for a new profile.
 Loading a profile does not run the model or save another assessment.
 

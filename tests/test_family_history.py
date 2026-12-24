@@ -9,8 +9,6 @@ from memory.profiles import editable_inputs
 from memory.store import MemoryAgent
 from models.risk_model import RiskModel
 from tools.explainability import FeatureExplainer
-from tools.patient_guidance import build_followup
-from tools.what_if import WhatIfSimulator
 
 ARTIFACTS = Path(__file__).resolve().parents[1] / "artifacts"
 MODEL = ARTIFACTS / "risk_model.joblib"
@@ -55,7 +53,7 @@ def test_blank_is_reported_as_unanswered(adjusted):
     assert editable_inputs(answered)["family_history"] is True
 
 
-def test_explained_as_a_driver_but_never_as_something_to_change(adjusted):
+def test_explained_as_a_driver_only_when_answered(adjusted):
     def impact(patient):
         features = FeatureExplainer(adjusted).explain(patient)["features"]
         return next(f["impact"] for f in features if f["feature"] == "FamilyHistory")
@@ -63,20 +61,6 @@ def test_explained_as_a_driver_but_never_as_something_to_change(adjusted):
     yes = adjusted.prepare_patient({**PATIENT, "family_history": True})
     assert impact(yes) > 0
     assert impact(adjusted.prepare_patient(PATIENT)) == 0
-    keys = {entry["key"] for entry in WhatIfSimulator(adjusted).scenarios(yes)["scenarios"]}
-    assert keys <= {"weight_loss", "physical_activity", "smoking_cessation", "blood_pressure"}
-
-
-def test_question_is_asked_until_answered_or_skipped(adjusted):
-    simulator = WhatIfSimulator(adjusted)
-    unknown = simulator.most_informative_unknown(adjusted.prepare_patient(PATIENT))
-    assert unknown["field"] == "family_history"
-    assert "anh chị em ruột" in build_followup(unknown)["question"]
-    for extra in ({"family_history": False}, {"skipped_fields": ["family_history"]}):
-        following = simulator.most_informative_unknown(
-            adjusted.prepare_patient({**PATIENT, **extra})
-        )
-        assert following is None or following["field"] != "family_history"
 
 
 def test_history_shows_a_changed_answer_without_judging_it():

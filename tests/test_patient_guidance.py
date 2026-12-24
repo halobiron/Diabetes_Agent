@@ -1,6 +1,7 @@
 import pytest
 
-from tools.patient_guidance import build_followup, measurement_scales
+from tools.explainability import evidence_trail
+from tools.patient_guidance import measurement_scales
 
 
 def patient(**changes):
@@ -9,7 +10,14 @@ def patient(**changes):
 
 @pytest.mark.parametrize(
     "value,expected",
-    [(18.49, "Thiếu cân"), (18.5, "Khoảng cân nặng khỏe mạnh"), (25, "Thừa cân"), (30, "Béo phì")],
+    [
+        (18.49, "Thiếu cân"),
+        (18.5, "Bình thường"),
+        (22.9, "Bình thường"),
+        (23, "Thừa cân"),
+        (25, "Béo phì độ I"),
+        (30, "Béo phì độ II"),
+    ],
 )
 def test_bmi_boundary_membership(value, expected):
     assert measurement_scales(patient(bmi=value))[0]["status"] == expected
@@ -42,21 +50,21 @@ def test_adult_bmi_bands_start_at_20():
     assert measurement_scales(patient(age=19))[0]["bands"] == []
 
 
-UNKNOWN = {
-    "feature": "HighChol",
-    "field": "high_chol",
-    "probability_if_no": 0.06,
-    "probability_if_yes": 0.16,
-    "swing": 0.1,
-}
+def test_evidence_trail_links_drivers_to_their_own_passages_only():
+    features = {
+        "features": [
+            {"feature": "BMI", "value": 31.0, "impact": 0.4},
+            {"feature": "Smoker", "value": 0.0, "impact": 0.3, "defaulted": True},
+            {"feature": "GenHlth", "value": 3.0, "impact": 0.2},
+            {"feature": "PhysActivity", "value": 1.0, "impact": -0.1},
+        ]
+    }
+    passages = [
+        {"evidence_id": "a", "text": "t", "factors": ["BMI"], "relevance": 0.6},
+        {"evidence_id": "b", "text": "u", "factors": ["Smoker"], "relevance": 0.5},
+    ]
+    trail = evidence_trail(features, passages)
 
-
-def test_missing_model_input_is_asked_with_its_probability_range():
-    asked = build_followup(UNKNOWN)
-    assert asked["kind"] == "risk_factor" and asked["field"] == "high_chol"
-    assert asked["source"] == "model_sensitivity"
-    assert "6.0% đến 16.0%" in asked["reason"]
-
-
-def test_no_question_when_nothing_is_missing():
-    assert build_followup(None) is None
+    assert [item["feature"] for item in trail] == ["BMI", "GenHlth"]  # defaulted/lowering skipped
+    assert [p["evidence_id"] for p in trail[0]["evidence"]] == ["a"]
+    assert trail[1]["evidence"] == []

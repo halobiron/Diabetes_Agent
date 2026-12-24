@@ -1,4 +1,5 @@
 import hashlib
+import re
 
 ENTITY_LABELS = {"Condition", "RiskFactor", "Test", "Intervention"}
 RELATION_TYPES = {
@@ -7,13 +8,42 @@ RELATION_TYPES = {
     "REDUCES_RISK_OF",
     "ADDRESSES",
     "SHOULD_TEST_WITH",
+    "INCLUDES",
 }
+# Published risk reduction carried by a REDUCES_RISK_OF relation: `percent` (up to `percent_max`
+# when the source gives a range) for each `per`, measured by `study`, quoted in `evidence_id`.
+EFFECT_FIELDS = ("percent", "percent_max", "per", "study", "evidence_id")
+PREVENTED = "type2_diabetes"  # the condition whose risk the advice tries to lower
 # Languages of the corpus. Each needs its own cleaning rules in scripts/collect_corpus.py.
 SOURCE_LANGUAGES = {"vi", "en"}
 
 
 class KnowledgeBaseError(ValueError):
     pass
+
+
+def reports_percent(text, percent):
+    """True when a passage states the reduction itself, or the hazard ratio it comes from."""
+    ratio = f"0[.·]{100 - percent:02d}"
+    stated = rf"(?<![\d.·]){percent}(?:[–-]\d+)?\s?(?:%|percent)"
+    return bool(re.search(rf"{stated}|{ratio}(?!\d)", text))
+
+
+def _effect_errors(rel, texts):
+    effect = rel.get("effect")
+    if effect is None:
+        return []
+    if rel["type"] != "REDUCES_RISK_OF":
+        return ["only REDUCES_RISK_OF can carry an effect"]
+    if effect.get("evidence_id") not in rel.get("evidence", []):
+        return ["effect is not backed by the evidence of the relation"]
+    text = texts.get(effect["evidence_id"], "")
+    numbers = [effect.get("percent"), effect.get("percent_max")]
+    return [
+        f"{number}% is not in {effect['evidence_id']}"
+        for number in numbers
+        if number is not None and not reports_percent(text, number)
+    ]
 
 
 def validate_kb(kb):
@@ -48,6 +78,7 @@ def validate_kb(kb):
             errors.append(f"evidence {item['id']}: unknown source {item.get('source')}")
         if not item.get("text"):
             errors.append(f"evidence {item['id']}: empty text")
+    texts = {item["id"]: item.get("text") or "" for item in kb.get("evidence", [])}
     for rel in kb.get("relations", []):
         name = f"{rel.get('from')}-{rel.get('type')}->{rel.get('to')}"
         if rel.get("type") not in RELATION_TYPES:
@@ -60,6 +91,7 @@ def validate_kb(kb):
         for evidence_id in rel.get("evidence", []):
             if evidence_id not in evidence_ids:
                 errors.append(f"relation {name}: unknown evidence {evidence_id}")
+        errors += [f"relation {name}: {error}" for error in _effect_errors(rel, texts)]
 
     if errors:
         raise KnowledgeBaseError("; ".join(errors))
@@ -85,7 +117,7 @@ def rebase_relations(relations, evidence_ids):
 
     Returns (kept, dropped, unsupported): relations with only the evidence ids that still
     exist, {relation name: [missing ids]}, and the relations left with no evidence at all
-    (these are not in `kept`).
+    (these are not in `kept`). A published effect goes with the passage that states it.
     """
     kept, dropped, unsupported = [], {}, []
     for rel in relations:
@@ -95,6 +127,8 @@ def rebase_relations(relations, evidence_ids):
             dropped[relation_name(rel)] = missing
         if present:
             kept.append({**rel, "evidence": present})
+            if rel.get("effect") and rel["effect"]["evidence_id"] in missing:
+                kept[-1]["effect"] = None
         else:
             unsupported.append(rel)
     return kept, dropped, unsupported
@@ -147,6 +181,8 @@ def to_cypher(kb):
         key = f", n.key = {_cy(item['key'])}" if item.get("key") else ""
         if item.get("aliases"):
             key += f", n.aliases = {_cy(item['aliases'])}"
+        if item.get("action"):
+            key += f", n.action = {_cy(item['action'])}"
         out.append(
             f"MERGE (n:Entity {{id: {_cy(item['id'])}}}) SET n:{item['label']}, "
             f"n.name = {_cy(item['name'])}, n.description = {_cy(item.get('description'))}{key}, "
@@ -170,10 +206,14 @@ def to_cypher(kb):
 
     out += ["", "// --- Relations between entities (each carries its evidence ids) ---"]
     for rel in kb["relations"]:
+        effect = "".join(
+            f"r.effect_{field} = {_cy(rel['effect'].get(field))}, "
+            for field in (EFFECT_FIELDS if rel.get("effect") else ())
+        )
         out.append(
             f"MATCH (a:Entity {{id: {_cy(rel['from'])}}}), (b:Entity {{id: {_cy(rel['to'])}}}) "
             f"MERGE (a)-[r:{rel['type']}]->(b) "
-            f"SET r.evidence_ids = {_cy(rel['evidence'])}, r.kb_version = {version};"
+            f"SET r.evidence_ids = {_cy(rel['evidence'])}, {effect}r.kb_version = {version};"
         )
 
     out += [
@@ -184,6 +224,9 @@ def to_cypher(kb):
         "",
     ]
     return "\n".join(out)
+
+
+_EFFECT_MAP = "{" + ", ".join(f"{field}: r.effect_{field}" for field in EFFECT_FIELDS) + "}"
 
 
 def create_driver(settings):
@@ -232,7 +275,8 @@ class KnowledgeGraph:
             self._run(
                 "UNWIND $rows AS row MERGE (n:Entity {id: row.id}) "
                 f"SET n:{label}, n.name = row.name, n.description = row.description, "
-                "n.key = row.key, n.aliases = row.aliases, n.kb_version = $version",
+                "n.key = row.key, n.aliases = row.aliases, n.action = row.action, "
+                "n.kb_version = $version",
                 rows=rows,
                 version=version,
             )
@@ -250,7 +294,9 @@ class KnowledgeGraph:
                 "UNWIND $rows AS row "
                 "MATCH (a:Entity {id: row.from}), (b:Entity {id: row.to}) "
                 f"MERGE (a)-[r:{rel_type}]->(b) "
-                "SET r.evidence_ids = row.evidence, r.kb_version = $version",
+                "SET r.evidence_ids = row.evidence, "
+                + "".join(f"r.effect_{field} = row.effect.{field}, " for field in EFFECT_FIELDS)
+                + "r.kb_version = $version",
                 rows=rows,
                 version=version,
             )
@@ -294,14 +340,15 @@ class KnowledgeGraph:
             "RETURN collect(s { .id, .title, .publisher, .year, .url, .lang }) AS sources, "
             "collect(DISTINCT s.kb_version) AS versions } "
             "CALL () { MATCH (n:Entity) WITH n ORDER BY n.id "
-            "RETURN collect(n { .id, .name, .description, .key, .aliases, "
+            "RETURN collect(n { .id, .name, .description, .key, .aliases, .action, "
             "label: [l IN labels(n) WHERE l IN $labels][0] }) AS entities } "
             "CALL () { MATCH (e:Evidence)-[:FROM]->(s:Source) WITH e, s ORDER BY e.id "
             "RETURN collect(e { .id, .text, .section, .text_vi, .section_vi, source: s.id }) AS evidence } "
             "CALL () { MATCH (a:Entity)-[r]->(b:Entity) WHERE type(r) IN $relation_types "
             "WITH a, r, b ORDER BY a.id, type(r), b.id "
             "RETURN collect({`from`: a.id, `to`: b.id, type: type(r), "
-            "evidence: r.evidence_ids}) AS relations } "
+            "evidence: r.evidence_ids, effect: "
+            f"CASE WHEN r.effect_percent IS NULL THEN null ELSE {_EFFECT_MAP} END}}) AS relations }} "
             "RETURN sources, entities, evidence, relations, versions",
             labels=sorted(ENTITY_LABELS),
             relation_types=sorted(RELATION_TYPES),
@@ -368,6 +415,19 @@ class KnowledgeGraph:
             "coalesce(f.aliases, []) AS aliases ORDER BY id"
         )
         return {row["id"]: row for row in rows}
+
+    def interventions(self):
+        """Every intervention: the action to take, the model features it improves, the smaller
+        interventions it includes, and the published effect on `PREVENTED` (None if unmeasured)."""
+        return self._run(
+            "MATCH (i:Intervention) "
+            "OPTIONAL MATCH (i)-[r:REDUCES_RISK_OF]->(:Entity {id: $prevented}) "
+            "WHERE r.effect_percent IS NOT NULL "
+            f"RETURN i.id AS id, i.action AS action, CASE WHEN r IS NULL THEN null ELSE {_EFFECT_MAP} "
+            "END AS effect, [(i)-[:ADDRESSES]->(f:RiskFactor) WHERE f.key IS NOT NULL | f.key] "
+            "AS factors, [(i)-[:INCLUDES]->(part:Intervention) | part.id] AS includes ORDER BY id",
+            prevented=PREVENTED,
+        )
 
     def _support(self, match, values, limit):
         return self._run(

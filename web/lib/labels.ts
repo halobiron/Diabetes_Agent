@@ -1,3 +1,5 @@
+import { GENERAL_HEALTH } from "./choices";
+import { vn } from "./measurements";
 import { SYMPTOM_QUESTIONS } from "./symptoms";
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -21,7 +23,7 @@ const FEATURE_LABELS: Record<string, string> = {
   DiffWalk: "Khó khăn khi đi lại",
   FamilyHistory: "Gia đình có người mắc tiểu đường",
   Sex: "Giới tính",
-  Age: "Nhóm tuổi",
+  Age: "Tuổi",
   Education: "Trình độ học vấn",
   Income: "Mức thu nhập",
   age: "Tuổi",
@@ -53,9 +55,12 @@ export const ESCALATION_LABELS: Record<string, string> = {
 
 export const RISK_COLORS: Record<string, string> = {
   Low: "#1b7a4b",
-  Medium: "#c98a1a",
-  High: "#c4452f",
+  Medium: "#d79a1e",
+  High: "#b5382a",
 };
+
+/** Màu chữ của mức nguy cơ: vàng phải đậm hơn mới đọc được trên nền trắng. */
+export const RISK_TEXT: Record<string, string> = { ...RISK_COLORS, Medium: "#85560a" };
 
 export const RISK_LABELS: Record<string, string> = {
   Low: "Thấp", Medium: "Trung bình", High: "Cao",
@@ -69,22 +74,15 @@ export const METHOD_LABELS: Record<string, string> = {
   sensitivity: "Phân tích độ nhạy", none: "Chưa có",
 };
 
-export const ESCALATION_COLORS: Record<string, string> = {
-  routine_followup: "#1b7a4b",
-  prompt_clinician_followup: "#c98a1a",
-  urgent_clinician_review: "#c4452f",
-};
-
-const GENERAL_HEALTH_LABELS: Record<number, string> = {
-  1: "Rất tốt",
-  2: "Tốt",
-  3: "Khá",
-  4: "Trung bình",
-  5: "Kém",
-};
-
 export function featureLabel(feature: string) {
   return FEATURE_LABELS[feature] ?? feature;
+}
+
+/** Mô hình nhận tuổi theo 13 nhóm của BRFSS: 18–24, rồi mỗi nhóm 5 tuổi, nhóm cuối từ 80. */
+function ageRange(group: number) {
+  if (group <= 1) return "18–24";
+  if (group >= 13) return "Từ 80";
+  return `${15 + group * 5}–${19 + group * 5}`;
 }
 
 export function formatFeatureValue(feature: string, value: number) {
@@ -95,15 +93,16 @@ export function formatFeatureValue(feature: string, value: number) {
     return Math.round(value) === 1 ? "Nam" : "Nữ";
   }
   if (feature === "GenHlth") {
-    return GENERAL_HEALTH_LABELS[Math.round(value)] ?? String(value);
+    return GENERAL_HEALTH[Math.round(value) - 1] ?? String(value);
   }
   if (feature === "BMI") {
-    return value.toFixed(1);
+    return vn(value);
   }
-  if (["Age", "Education", "Income", "MentHlth", "PhysHlth"].includes(feature)) {
-    return String(Math.round(value));
-  }
-  return value.toFixed(2);
+  if (feature === "Age") return ageRange(Math.round(value));
+  if (feature === "Education") return `${Math.round(value)}/6`;
+  if (feature === "Income") return `${Math.round(value)}/8`;
+  if (feature === "MentHlth" || feature === "PhysHlth") return `${Math.round(value)} ngày`;
+  return vn(value, 2);
 }
 
 export function formatModelName(modelName?: string) {

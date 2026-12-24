@@ -14,8 +14,8 @@ from agents.dialogue import (
 from agents.retriever import evidence_status
 from rl.state_tracker import StateTracker
 from tools.explainability import evidence_trail
-from tools.patient_guidance import build_followup, measurement_scales
-from tools.rules import measurement_outcome, only_predicted
+from tools.patient_guidance import measurement_scales
+from tools.rules import measurement_outcome
 from tools.vietnamese import ESCALATION_LABELS, EVIDENCE_LABELS
 
 logger = logging.getLogger(__name__)
@@ -107,7 +107,6 @@ class Orchestrator:
         feature_explainer,
         retrieval_agent,
         safety_guard,
-        what_if,
         support_policy=None,
     ):
         """`support_policy` is optional: without its artifact the advice has no next step."""
@@ -119,7 +118,6 @@ class Orchestrator:
         self.retriever = retrieval_agent
         self.safety_guard = safety_guard
         self.support_policy = support_policy
-        self.what_if = what_if
         # Role split: the diagnosis agent runs the DL model, the advisor agent does RAG + KB
         # advice, and this class coordinates them and applies safety rules and the policy.
         self.diagnosis_agent = DiagnosisAgent(model, feature_explainer)
@@ -200,16 +198,6 @@ class Orchestrator:
             )
         override = self._stamp(override_exchange(policy), log)
 
-        what_if, unknown_input = log.guard(
-            "what_if",
-            lambda: self._counterfactuals(patient, safety),
-            (None, None),
-            detail=lambda value: (
-                f"{len(value[0]['scenarios'])} kịch bản" if value[0] else "không áp dụng"
-            ),
-            on_failure="bỏ qua mô phỏng",
-        )
-
         # Explained last so it sees the final evidence status and safety outcome.
         explanation = self.advisor_agent.explain(
             patient, prob, risk, feature_explanation, memory_context, safety, status, log
@@ -254,15 +242,14 @@ class Orchestrator:
             "memory_context": memory_context,
             "safety": safety,
             "explanation": explanation,
-            "recommendation": recommendation,
+            "recommendation": recommendation["text"],
+            "actions": recommendation["actions"],
             "model": self.model.artifact_metadata,
             "policy": policy,
             "degraded": log.degraded,
             "trace": log.trace(risk, safety, retrieved_context, status, dialogue + override),
             "measurement_scales": measurement_scales(patient),
             "evidence_trail": evidence_trail(feature_explanation, retrieved_context),
-            "what_if": what_if,
-            "followup": build_followup(unknown_input),
         }
 
     @staticmethod
@@ -302,22 +289,6 @@ class Orchestrator:
             )
             messages.extend(self._stamp([outcome], log))
         return retrieved_context, status, safety, recommendation, messages, searched_wider
-
-    def _counterfactuals(self, patient, safety):
-        """What-if scenarios and the most informative missing input.
-
-        They must not distract from a dangerous measurement or a failed safety check. A high
-        estimate alone is different: what would lower it is exactly what that person needs.
-        """
-        if safety["escalation"] != "routine_followup" and not only_predicted(safety):
-            return None, None
-        result = self.what_if.scenarios(patient)
-        for entry in (*result["scenarios"], result["combined"]):
-            if entry is not None:
-                entry["evidence"] = list(
-                    filter(None, map(self.retriever.citation, entry.pop("evidence_ids")))
-                )
-        return result, self.what_if.most_informative_unknown(patient)
 
     def _advise(
         self,

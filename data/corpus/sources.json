@@ -1,5 +1,5 @@
 {
-  "description": "Danh sách nguồn tài liệu y khoa về đái tháo đường dùng cho demo (tập nhỏ). Thêm/bớt nguồn ở đây rồi chạy: python scripts/collect_corpus.py. pages: các trang cần đọc của tệp PDF (đếm từ 1), bỏ trống là đọc hết. exclude: biểu thức chính quy, bỏ từng đoạn hoặc mục danh sách khớp với nó (thông tin liên hệ, hoặc nội dung sai/không an toàn, khi đó ghi lý do ở note); với PDF, bỏ cả dòng tiêu đề khớp.",
+  "description": "Danh sách nguồn tài liệu y khoa về đái tháo đường dùng cho demo (tập nhỏ). Thêm/bớt nguồn ở đây rồi chạy: python scripts/collect_corpus.py. type pubmed: đọc tóm tắt bài báo, sections chọn các phần của tóm tắt. pages: các trang cần đọc của tệp PDF (đếm từ 1), bỏ trống là đọc hết. exclude: biểu thức chính quy, bỏ từng đoạn hoặc mục danh sách khớp với nó (thông tin liên hệ, hoặc nội dung sai/không an toàn, khi đó ghi lý do ở note); với PDF, bỏ cả dòng tiêu đề khớp.",
   "sources": [
     {
       "id": "moh-dtd-2020",
@@ -354,6 +354,75 @@
       "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/healthy-living-with-diabetes",
       "exclude": "[Cc]linical (trials|studies)|ClinicalTrials|^Researchers are studying|insurance company",
       "note": "Bỏ câu về bảo hiểm ở Mỹ."
+    },
+    {
+      "id": "dpp-2002",
+      "title": "Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin",
+      "publisher": "New England Journal of Medicine",
+      "year": 2002,
+      "type": "pubmed",
+      "lang": "en",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/11832527/",
+      "sections": ["METHODS", "RESULTS", "CONCLUSIONS"],
+      "note": "Mức giảm của chương trình lối sống (58%). Cần METHODS vì phần này nêu mục tiêu giảm 7% cân nặng và 150 phút vận động."
+    },
+    {
+      "id": "who-bo-thuoc-la-2023",
+      "title": "Quitting smoking cuts your risk of developing type 2 diabetes by 30–40%",
+      "publisher": "World Health Organization",
+      "year": 2023,
+      "type": "web",
+      "lang": "en",
+      "url": "https://www.who.int/news/item/14-11-2023-quitting-smoking-cuts-your-risk-of-developing-type-2-diabetes-by-30-40",
+      "exclude": "explains Prof|Health professionals play|IDF estimates",
+      "note": "Mức giảm khi bỏ thuốc lá (30–40%)."
+    },
+    {
+      "id": "van-dong-2016",
+      "title": "Physical activity and incident type 2 diabetes mellitus: a systematic review and dose-response meta-analysis of prospective cohort studies",
+      "publisher": "Diabetologia",
+      "year": 2016,
+      "type": "pubmed",
+      "lang": "en",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27747395/",
+      "sections": ["RESULTS", "CONCLUSIONS/INTERPRETATION"],
+      "exclude": "MMET|^Achieving twice",
+      "note": "Mức giảm khi vận động 150 phút mỗi tuần (26%)."
+    },
+    {
+      "id": "rau-trai-cay-2020",
+      "title": "Association of plasma biomarkers of fruit and vegetable intake with incident type 2 diabetes: EPIC-InterAct case-cohort study in eight European countries",
+      "publisher": "BMJ",
+      "year": 2020,
+      "type": "pubmed",
+      "lang": "en",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32641421/",
+      "sections": ["RESULTS", "CONCLUSIONS"],
+      "exclude": "carotenoids \\(|vitamin C was|five equal groups|absolute risk",
+      "note": "Mức giảm khi ăn thêm 66 g rau và trái cây mỗi ngày: tỷ số nguy cơ 0,75, tức giảm 25%."
+    },
+    {
+      "id": "giam-can-2006",
+      "title": "Effect of weight loss with lifestyle intervention on risk of diabetes",
+      "publisher": "Diabetes Care",
+      "year": 2006,
+      "type": "pubmed",
+      "lang": "en",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/16936160/",
+      "sections": ["RESULTS", "CONCLUSIONS"],
+      "note": "Mức giảm cho mỗi kg giảm được (16%)."
+    },
+    {
+      "id": "ha-huyet-ap-2021",
+      "title": "Blood pressure lowering and risk of new-onset type 2 diabetes: an individual participant data meta-analysis",
+      "publisher": "The Lancet",
+      "year": 2021,
+      "type": "pubmed",
+      "lang": "en",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34774144/",
+      "sections": ["FINDINGS", "INTERPRETATION"],
+      "exclude": "antihypertensive drugs|pharmacological",
+      "note": "Mức giảm cho mỗi 5 mmHg huyết áp tâm thu hạ được (11%). Bỏ phần so sánh các nhóm thuốc: người bệnh có thể tự ý bỏ thuốc."
     }
   ]
 }

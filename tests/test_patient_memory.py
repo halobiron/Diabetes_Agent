@@ -13,7 +13,7 @@ from agents.orchestrator import Orchestrator
 from agents.recommender import RecommendationAgent
 from memory.context import describe_memory
 from memory.store import MemoryAgent
-from tests.test_orchestrator import FakeFeatureExplainer, FakeRetriever, NoWhatIf
+from tests.test_orchestrator import FakeFeatureExplainer, FakeRetriever
 from tools.audit_logger import AuditLogger
 from tools.safety import SafetyGuard
 
@@ -38,7 +38,6 @@ def agent(tmp_path):
         feature_explainer=FakeFeatureExplainer(),
         retrieval_agent=FakeRetriever(),
         safety_guard=SafetyGuard(),
-        what_if=NoWhatIf(),
     )
 
 

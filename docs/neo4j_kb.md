@@ -2,7 +2,7 @@
 
 Neo4j là nguồn sự thật của tri thức; `artifacts/kb_diabet.cypher` là bản seed trong Git (CI nạp file này). Ứng dụng, đánh giá RAG, kiểm thử tích hợp và báo cáo truy vấn dữ liệu trong Neo4j.
 
-KB gồm: nguồn trong [data/corpus/sources.json](../data/corpus/sources.json) (web + PDF tiếng Việt và tiếng Anh: Bộ Y tế, Vinmec, WHO, CDC, NIDDK), các đoạn bằng chứng tự động trích và chia đoạn, và thực thể/quan hệ tuyển chọn thủ công lưu trong Neo4j. Mỗi quan hệ mang `evidence_ids` trỏ tới đoạn bằng chứng.
+KB gồm: nguồn trong [data/corpus/sources.json](../data/corpus/sources.json) (web, PDF và bản tóm tắt PubMed, tiếng Việt và tiếng Anh: Bộ Y tế, Vinmec, WHO, CDC, NIDDK, tạp chí y khoa), các đoạn bằng chứng tự động trích và chia đoạn, và thực thể/quan hệ tuyển chọn thủ công lưu trong Neo4j. Mỗi quan hệ mang `evidence_ids` trỏ tới đoạn bằng chứng.
 
 ID đoạn bằng chứng ổn định theo nội dung: `ev-<nguồn>-<8 ký tự sha256 của văn bản đã chuẩn hóa khoảng trắng>` (`evidence_id` trong [tools/neo4j_kb.py](../tools/neo4j_kb.py)). Trang nguồn thêm hoặc bớt đoạn khác không làm đổi ID của đoạn còn nguyên.
 
@@ -10,13 +10,24 @@ ID đoạn bằng chứng ổn định theo nội dung: `ev-<nguồn>-<8 ký t�
 
 | Nút | Nhãn | Thuộc tính chính |
 |-----|------|------------------|
-| Thực thể | `:Entity` + `:Condition` / `:RiskFactor` / `:Test` / `:Intervention` | `id`, `name`, `description`, `key` (tên đặc trưng của mô hình: `BMI`, `HighBP`, `Age`…; riêng `glucose` không phải đầu vào của mô hình) |
+| Thực thể | `:Entity` + `:Condition` / `:RiskFactor` / `:Test` / `:Intervention` | `id`, `name`, `description`, `key` (tên đặc trưng của mô hình: `BMI`, `HighBP`, `Age`…; riêng `glucose` không phải đầu vào của mô hình); `action` (chỉ ở `:Intervention`): câu nói việc cần làm |
 | Bằng chứng | `:Evidence` | `id`, `text`, `section` |
 | Nguồn | `:Source` | `id`, `title`, `publisher`, `year`, `url`, `lang` (`vi` hoặc `en`) |
 
-Quan hệ giữa các thực thể: `INCREASES_RISK_OF`, `DIAGNOSES`, `REDUCES_RISK_OF`, `ADDRESSES` (can thiệp → yếu tố nguy cơ), `SHOULD_TEST_WITH`. Mỗi quan hệ mang `evidence_ids`; mỗi `Evidence` có `(:Evidence)-[:FROM]->(:Source)`. Nhờ vậy mọi khẳng định truy vấn ra đều đi kèm trích dẫn.
+Quan hệ giữa các thực thể: `INCREASES_RISK_OF`, `DIAGNOSES`, `REDUCES_RISK_OF`, `ADDRESSES` (can thiệp → yếu tố nguy cơ), `SHOULD_TEST_WITH`, `INCLUDES` (can thiệp lớn → can thiệp nhỏ nằm trong nó). Mỗi quan hệ mang `evidence_ids`; mỗi `Evidence` có `(:Evidence)-[:FROM]->(:Source)`. Nhờ vậy mọi khẳng định truy vấn ra đều đi kèm trích dẫn.
 
-Có 33 nguồn: hai hướng dẫn năm 2020 của Bộ Y tế (QĐ 5481, QĐ 3087), cẩm nang của HCDC, WHO, 4 tờ thông tin tiếng Việt của NDSS (Úc), 6 bài của Vinmec và 13 bài của các bệnh viện khác và báo Sức khỏe & Đời sống, 1 trang tiếng Anh của CDC (sức khỏe tinh thần) và 5 trang tiếng Anh của NIDDK (răng miệng, mắt, thận, bàng quang, lối sống). Đoạn tiếng Anh có thêm `section_vi` và `text_vi`: bản dịch máy chỉ để tìm kiếm, không bao giờ hiện cho người dùng. Nội dung bằng chứng là văn bản trích nguyên từ các tài liệu này (đã lọc quảng cáo, liều thuốc và phác đồ), riêng các bài của bệnh viện là trang truyền thông; cần người có chuyên môn rà soát trước khi dùng ngoài mục đích học tập.
+`REDUCES_RISK_OF` từ một can thiệp tới `type2_diabetes` có thể mang mức giảm nguy cơ đã công bố:
+
+| Thuộc tính | Nghĩa |
+|---|---|
+| `effect_percent`, `effect_percent_max` | Mức giảm (%), hoặc hai đầu của khoảng |
+| `effect_per` | Đơn vị nếu mức giảm tính theo từng nấc: "mỗi kg giảm được", "mỗi 5 mmHg hạ được" |
+| `effect_study` | Mô tả nghiên cứu, hiện cạnh phần trăm |
+| `effect_evidence_id` | Đoạn nêu con số |
+
+Đoạn được dẫn phải nêu đúng con số (hoặc hazard ratio tương ứng), nếu không `validate_kb` báo lỗi và không nạp. Khi làm mới nguồn mà đoạn đó biến mất, mức giảm bị bỏ theo.
+
+Có 39 nguồn: hai hướng dẫn năm 2020 của Bộ Y tế (QĐ 5481, QĐ 3087), cẩm nang của HCDC, WHO, 4 tờ thông tin tiếng Việt của NDSS (Úc), 6 bài của Vinmec và 13 bài của các bệnh viện khác và báo Sức khỏe & Đời sống, 1 trang tiếng Anh của CDC (sức khỏe tinh thần) 5 trang tiếng Anh của NIDDK (răng miệng, mắt, thận, bàng quang, lối sống), bản tin của WHO về bỏ thuốc lá và 5 bản tóm tắt nghiên cứu trên PubMed (giảm cân, vận động, rau và trái cây, huyết áp). Đoạn tiếng Anh có thêm `section_vi` và `text_vi`: bản dịch máy chỉ để tìm kiếm, không bao giờ hiện cho người dùng. Nội dung bằng chứng là văn bản trích nguyên từ các tài liệu này (đã lọc quảng cáo, liều thuốc và phác đồ), riêng các bài của bệnh viện là trang truyền thông; cần người có chuyên môn rà soát trước khi dùng ngoài mục đích học tập.
 
 ### Ngưỡng BMI đã chốt
 
@@ -82,12 +93,13 @@ Sau khi sửa tri thức hoặc thu thập lại, chạy công cụ này rồi c
 
 ## Truy vấn từ code
 
-KB hiện tại (`corpus-2026-12-23`): 20 thực thể, 35 quan hệ nghiệp vụ, 373 đoạn bằng chứng, 33 nguồn; trong Neo4j là 426 nút và 408 quan hệ. Demo `--require-neo4j` đạt 16/16 ca, xem [kết quả xác minh](neo4j_verification.json) và [cách kiểm tra lại](kiem_thu_va_demo.md).
+KB hiện tại (`corpus-2026-12-24`): 23 thực thể, 43 quan hệ nghiệp vụ, 381 đoạn bằng chứng, 39 nguồn; trong Neo4j là 443 nút và 424 quan hệ. Demo `--require-neo4j` đạt 16/16 ca, xem [kết quả xác minh](neo4j_verification.json) và [cách kiểm tra lại](kiem_thu_va_demo.md).
 
 `tools/neo4j_kb.py` → `KnowledgeGraph`:
 
 - `relations_with_evidence(entity_id)`: mọi quan hệ của một thực thể cùng bằng chứng và nguồn.
 - `support_for_risk_factors(["BMI", "HighBP"])`: can thiệp và xét nghiệm gắn với các yếu tố nguy cơ theo tên đặc trưng; dùng cho RetrievalAgent.
+- `interventions()`: can thiệp, yếu tố nguy cơ nó cải thiện, can thiệp nhỏ nằm trong nó và mức giảm đã công bố; [tools/measures.py](../tools/measures.py) chọn việc hợp với hồ sơ từ đây.
 - `all_evidence()`: toàn bộ đoạn bằng chứng kèm nguồn, RetrievalAgent nhúng chúng để tìm ngữ nghĩa. Khi chạy ứng dụng, Neo4j là bắt buộc: thiếu `NEO4J_PASSWORD` hoặc lỗi kết nối lúc khởi tạo sẽ báo lỗi. Ứng dụng, đánh giá và báo cáo đều đọc Neo4j.
 - `export_kb()`: đọc toàn bộ tri thức hiện tại trong một truy vấn để tạo báo cáo và xuất Cypher.
 - `stats()`.

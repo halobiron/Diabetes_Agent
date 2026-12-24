@@ -9,6 +9,8 @@ Next.js production frontend for the healthcare risk API.
 - Tailwind CSS
 - TanStack Query
 - Lucide icons
+- three.js for the 3D figure and the 100-person crowd (`lib/stage/`), loaded after the form is usable;
+  without WebGL the result falls back to a flat 100-person figure
 
 ## Local Run
 
@@ -51,5 +53,5 @@ npm run build
 
 ## Content regression tests
 
-With Node.js 22.18 or newer, run `npm test`. These tests cover evidence from the
-structured API response, evidence remarks, Markdown preservation, and empty retrieval.
+With Node.js 22.18 or newer, run `npm test`. These tests cover the action list (which items
+carry a published reduction and how it changes the 100-person figure) and the 3D figure's inputs.

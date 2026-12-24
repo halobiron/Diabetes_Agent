@@ -18,7 +18,6 @@ flowchart TD
         direction TB
         SAFE["SafetyGuard: luật an toàn và xử lý xung đột"]
         POLICY["QPolicy: chọn bước hỗ trợ tiếp theo"]
-        WHATIF["What-if: mô phỏng thay đổi lối sống"]
         MEM["MemoryAgent: hồ sơ tương tự"]
     end
 
@@ -47,8 +46,8 @@ flowchart TD
     BRFSS[("BRFSS2015: 253.680 mẫu")] -.->|"huấn luyện"| RM
 
     subgraph KBS["Cơ sở tri thức"]
-        NEO[("Neo4j: 20 thực thể, 35 quan hệ, 373 đoạn, 33 nguồn")]
-        CHR[("Ma trận vector bge-m3 (trong bộ nhớ): 373 đoạn")]
+        NEO[("Neo4j: 23 thực thể, 43 quan hệ, 381 đoạn, 39 nguồn")]
+        CHR[("Ma trận vector bge-m3 (trong bộ nhớ): 381 đoạn")]
     end
 
     RET <-->|"đoạn bằng chứng, liên kết yếu tố nguy cơ"| NEO
@@ -71,7 +70,7 @@ PDF mô tả 8 agent; mã nguồn gộp một số vai trò thành công cụ do
 | Monitoring / Audit Agent | `RunLog` trong `agents/orchestrator.py` + `tools/audit_logger.py` | Không phải agent riêng: ghi vết từng bước và audit log. |
 | RL Agent | `rl/` (`QPolicy`, `StateTracker`) | Chỉ huấn luyện trên môi trường mô phỏng; luật an toàn luôn có quyền ưu tiên. |
 
-**Hợp đồng thông điệp (mục 6.1 của PDF).** Mỗi bước trong `trace.steps` mang `request_id`, `agent`, `component`, `status`, `ms`, `detail` và `version` (phiên bản mô hình cho `risk_model`/`feature_explainer`, phiên bản policy cho `support_policy`, loại KB cho `retriever`, `agents-v1` cho các bước còn lại). `trace` có thêm `request_id` và `versions`. Phần `payload` và `evidence` của thông điệp không nằm trong từng bước mà ở kết quả cuối (`retrieved_context`, `evidence_trail`, `recommendation`). `request_id` do API sinh và truyền vào `Orchestrator.run`, nên trùng với bản ghi audit.
+**Hợp đồng thông điệp (mục 6.1 của PDF).** Mỗi bước trong `trace.steps` mang `request_id`, `agent`, `component`, `status`, `ms`, `detail` và `version` (phiên bản mô hình cho `risk_model`/`feature_explainer`, phiên bản policy cho `support_policy`, loại KB cho `retriever`, `agents-v1` cho các bước còn lại). `trace` có thêm `request_id` và `versions`. Phần `payload` và `evidence` của thông điệp không nằm trong từng bước mà ở kết quả cuối (`retrieved_context`, `evidence_trail`, `recommendation`, `actions`). `request_id` do API sinh và truyền vào `Orchestrator.run`, nên trùng với bản ghi audit.
 
 **Audit (mục 3 của PDF).** `logs/decisions.jsonl` ghi `request_id`, `model_version`, `versions`, `total_ms`, trạng thái và thời gian từng bước, danh sách thành phần lỗi (`degraded`) và `evidence_status`, bên cạnh mức rủi ro, xác suất và hướng xử trí.
 
@@ -85,10 +84,10 @@ Dự án lấy cảm hứng từ kiến trúc Main Agent, Work-Agents và State 
 
 ```mermaid
 flowchart LR
-    SEED["artifacts/kb_diabet.cypher: bản seed trong Git"] -->|"cypher-shell"| NEO[("Neo4j: 20 thực thể, 35 quan hệ tuyển chọn")]
-    SRC["data/corpus/sources.json: 33 nguồn (Bộ Y tế, HCDC, WHO, CDC, NIDDK, NDSS, các bệnh viện, Sức khỏe & Đời sống)"] --> COL["scripts/collect_corpus.py: tải, làm sạch, chia đoạn, dịch máy đoạn tiếng Anh để tìm kiếm"]
+    SEED["artifacts/kb_diabet.cypher: bản seed trong Git"] -->|"cypher-shell"| NEO[("Neo4j: 23 thực thể, 43 quan hệ tuyển chọn")]
+    SRC["data/corpus/sources.json: 39 nguồn (Bộ Y tế, HCDC, WHO, CDC, NIDDK, NDSS, PubMed, các bệnh viện, Sức khỏe & Đời sống)"] --> COL["scripts/collect_corpus.py: tải, làm sạch, chia đoạn, dịch máy đoạn tiếng Anh để tìm kiếm"]
     NEO -->|"thực thể và quan hệ hiện có"| COL
-    COL -->|"373 đoạn, ID theo nội dung"| NEO
+    COL -->|"381 đoạn, ID theo nội dung"| NEO
     NEO -->|"export_kb_cypher.py"| SEED
     NEO --> EMB["bge-m3 (GPU nếu có)"] --> CHR
 ```
@@ -103,11 +102,11 @@ flowchart LR
 | **Agent điều phối** | `agents/orchestrator.py`. Gọi lần lượt hai agent, truyền kết quả giữa chúng, chạy `SafetyGuard`, cho các thành phần bất đồng trao đổi (`agents/dialogue.py`), chạy `QPolicy` tối đa 2 bước, và ghi lỗi thành phần vào `degraded`. Mỗi bước trong `trace.steps` có trường `agent` cho biết agent nào thực hiện. |
 | RiskModel | `models/risk_model.py` nạp `artifacts/risk_model.joblib` (MLP + LightGBM) và `artifacts/nhanes_adjustment.json` (hiệu chỉnh theo xét nghiệm, thêm tiền sử gia đình), trả xác suất, nhãn theo ngưỡng và mức rủi ro. Glucose không thuộc đầu vào mô hình BRFSS. |
 | RetrievalAgent | `agents/retriever.py` dùng `BAAI/bge-m3` (fp16 khi có GPU), chỉ mục vector numpy trong bộ nhớ và liên kết đồ thị để xếp hạng bằng chứng. Hàm `retrieve` phục vụ luồng chẩn đoán; hàm `ask` phục vụ chat và trả cả vết truy xuất. Chi tiết: [giải thích RAG](rag_giai_thich.md). |
-| KB | `tools/neo4j_kb.py`: `KnowledgeGraph` truy vấn Neo4j cho ứng dụng, đánh giá RAG, kiểm thử tích hợp và báo cáo. Neo4j là nguồn sự thật; `collect_corpus.py` làm mới nguồn và đoạn bằng chứng từ web/PDF, giữ thực thể và quan hệ tuyển chọn trong Neo4j. KB gồm 20 thực thể, 35 quan hệ, 373 đoạn bằng chứng, 33 nguồn (26 tiếng Việt, 7 tiếng Anh; 7 nguồn đọc từ PDF: Bộ Y tế, HCDC, NDSS). Mỗi nguồn có `lang`, và câu trả lời tiếng Việt đánh dấu đoạn trích từ nguồn tiếng Anh. Đoạn tiếng Anh có thêm `text_vi`, bản dịch máy chỉ dùng để tìm kiếm (`tools/translation.py`). `artifacts/kb_diabet.cypher` là bản seed trong Git để dựng/nạp lại KB; `export_kb_cypher.py` cập nhật nó từ Neo4j. |
+| KB | `tools/neo4j_kb.py`: `KnowledgeGraph` truy vấn Neo4j cho ứng dụng, đánh giá RAG, kiểm thử tích hợp và báo cáo. Neo4j là nguồn sự thật; `collect_corpus.py` làm mới nguồn và đoạn bằng chứng từ web/PDF, giữ thực thể và quan hệ tuyển chọn trong Neo4j. KB gồm 23 thực thể, 43 quan hệ, 381 đoạn bằng chứng, 39 nguồn (26 tiếng Việt, 13 tiếng Anh; 7 nguồn đọc từ PDF: Bộ Y tế, HCDC, NDSS). Mỗi nguồn có `lang`, và câu trả lời tiếng Việt đánh dấu đoạn trích từ nguồn tiếng Anh. Đoạn tiếng Anh có thêm `text_vi`, bản dịch máy chỉ dùng để tìm kiếm (`tools/translation.py`). `artifacts/kb_diabet.cypher` là bản seed trong Git để dựng/nạp lại KB; `export_kb_cypher.py` cập nhật nó từ Neo4j. |
 | Chat RAG | `POST /v1/chat` trong `api/app.py` và panel "Hỏi đáp" trong `web/components/risk-console/chat.tsx`. Tình huống nguy hiểm (ý định tự hại, dấu hiệu cấp cứu, đường huyết rất cao/thấp, dùng nhầm hoặc quá liều, tự ngưng thuốc) được `tools/chat_triage.py` nhận ra trước khi tìm tài liệu và nhận câu trả lời cố định. Việc nhận diện là một bộ phân loại (hồi quy logistic trên vector bge-m3 của câu hỏi) học từ các câu ví dụ trong `data/chat_intents.json`; muốn dạy cách nói mới thì thêm câu vào đó. Riêng con số đường huyết được đọc bằng mẫu để so với ngưỡng 70 và 300 mg/dL. Câu hỏi về liều thuốc cũng vậy: hệ thống nói không tư vấn liều và khuyên hỏi bác sĩ hoặc dược sĩ. Câu gõ không dấu được `tools/accents.py` khôi phục dấu. Còn lại trả câu trả lời có trích dẫn, nói rõ khi tài liệu không nhắc đến điều được hỏi, và từ chối khi không đoạn nào đạt ngưỡng liên quan 0,55 (`CHAT_MIN_RELEVANCE`; luồng đánh giá bệnh nhân dùng 0,5, xem [đánh giá truy xuất](danh_gia_truy_xuat_va_do_tre.md)). |
 | SafetyGuard và luật | `tools/safety.py`, `tools/rules.py`: cảnh báo, mức chuyển tuyến, xử lý xung đột và điểm chất lượng dữ liệu. Luật có quyền ưu tiên so với dự đoán và policy RL. |
 | QPolicy và StateTracker | `rl/policy.py`, `rl/environment.py`, `rl/state_tracker.py`: Q-learning lưu tại `artifacts/support_policy.json`; chọn truy xuất thêm, khuyến nghị hoặc chuyển bác sĩ. Reward gồm điểm phân loại mức xử trí và phần thưởng giảm entropy khi thu thập thông tin; `StateTracker` gom trạng thái cho policy. Huấn luyện bằng phản hồi mô phỏng. |
-| RecommendationAgent | `agents/recommender.py` nhận bằng chứng, ca tương tự, tác động đặc trưng và kết quả luật để tạo khuyến nghị có trích dẫn; dùng Gemini khi có `GEMINI_API_KEY`, văn bản dự phòng khi không có key hoặc lỗi LLM. |
+| RecommendationAgent | `agents/recommender.py` nhận bằng chứng, lịch sử, tác động đặc trưng, kết quả luật và các can thiệp hợp với hồ sơ (`tools/measures.py`) để soạn một danh sách việc nên làm (`actions`). Mức giảm nguy cơ và nguồn lấy từ KB; LLM viết cách thực hiện, không được tự thêm phần trăm. Có số đo nguy hiểm hoặc đánh giá theo triệu chứng thì không đưa mức giảm. Dùng Gemini khi có `GEMINI_API_KEY`, văn bản dự phòng khi không có key hoặc lỗi LLM. |
 | ExplanationAgent | `agents/explainer.py` chạy sau cùng để giải thích theo kết quả luật và trạng thái bằng chứng cuối; hỗ trợ LLM và văn bản dự phòng. |
 | FeatureExplainer | `tools/explainability.py`: độ nhạy đối với mô hình hiện tại; đánh dấu trường tự điền. |
 | MemoryAgent | `memory/store.py`: lưu dự đoán và tìm hồ sơ tương tự bằng khoảng cách các chỉ số; `outcome_confirmed=false`, không coi dự đoán cũ là kết quả bệnh đã xác nhận. |
@@ -133,4 +132,4 @@ Lỗi thành phần tùy chọn có nội dung dự phòng và được công b�
 - Kết quả kiểm tra mô hình hiện tại: xem [model card](../artifacts/model_card.md).
 - RL dùng phản hồi mô phỏng; xem [môi trường và đánh giá policy](reinforcement_learning.md).
 - Cách chạy và bằng chứng kiểm tra: [kiểm thử và demo](kiem_thu_va_demo.md), [KB Neo4j](neo4j_kb.md), [giải thích RAG](rag_giai_thich.md).
-- Luồng bổ sung dữ liệu tương tác và thang chỉ số có nguồn: [hỏi bổ sung và thang đo](hoi_bo_sung_va_thang_do.md). API trả thêm `followup` và `measurement_scales`; trạng thái chưa có số đo được truyền vào policy để tránh hỏi lặp.
+- Luồng bổ sung dữ liệu tương tác và thang chỉ số có nguồn: [hỏi bổ sung và thang đo](hoi_bo_sung_va_thang_do.md). API trả thêm `measurement_scales`; web gom các mục chưa trả lời để hỏi trong một lượt.

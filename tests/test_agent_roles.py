@@ -30,6 +30,9 @@ class FakeRetriever:
             raise RuntimeError("graph down")
         return self.passages
 
+    def measures(self, patient):
+        return []
+
 
 PASSAGE = {"evidence_id": "ev-1", "relevance": 0.8, "text": "t", "source_title": "s"}
 

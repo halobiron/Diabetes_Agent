@@ -123,8 +123,8 @@ Lịch sử giữ cả mode lẫn các câu trả lời, không so sánh xác su
 
 Trước đây mục bỏ trống được lấp bằng trung vị huấn luyện, tức gần như câu trả lời của
 người khỏe mạnh. Nay `RiskModel.probability` lấy trung bình ước tính trên câu trả lời của
-100 người gần tuổi nhất trong mẫu huấn luyện lưu kèm artifact. Chỉ chọn theo tuổi để các
-kịch bản "nếu thay đổi" vẫn được so trên cùng nhóm người.
+100 người gần tuổi nhất trong mẫu huấn luyện lưu kèm artifact. Chỉ chọn theo tuổi để khi
+thử các câu trả lời khác nhau, ước tính vẫn được so trên cùng nhóm người.
 
 Đo trên 3 mẫu ngẫu nhiên 1.500 người của tập test (đã trả lời đủ: 74–83%):
 

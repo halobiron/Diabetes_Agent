@@ -1,5 +1,9 @@
+from agents.llm_context import is_symptom_assessment, plain_action
 from agents.retriever import evidence_status
+from tools.rules import no_measured_danger
 from tools.vietnamese import EVIDENCE_LABELS
+
+NO_ADVICE = "Không tạo được khuyến nghị; hãy khám bác sĩ để được theo dõi."
 
 
 class AdvisorAgent:
@@ -30,6 +34,8 @@ class AdvisorAgent:
     def recommend(
         self, patient, safety, retrieved_context, memory_context, feature_explanation, log
     ):
+        """The one list of things to do. Prevention measures wait when care comes first."""
+        prevention = no_measured_danger(safety) and not is_symptom_assessment(patient)
         return log.guard(
             "recommender",
             lambda: self.recommender.recommend(
@@ -39,9 +45,10 @@ class AdvisorAgent:
                 memory_context=memory_context,
                 safety=safety,
                 feature_explanation=feature_explanation,
+                measures=self.retriever.measures(patient) if prevention else [],
             ),
-            "Không tạo được khuyến nghị; hãy khám bác sĩ để được theo dõi.",
-            detail=lambda value: "đã tạo khuyến nghị",
+            {"text": NO_ADVICE, "actions": [plain_action(NO_ADVICE)]},
+            detail=lambda value: f"đã soạn {len(value['actions'])} việc",
             on_failure="dùng văn bản cố định",
         )
 

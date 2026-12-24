@@ -155,8 +155,8 @@ class RiskModel:
     def _background_rows(self, age_bucket):
         """Training rows nearest in age.
 
-        Only age selects them: a what-if change (weight, blood pressure, habits) must be
-        scored against the same people as the original answers.
+        Only age selects them: a changed answer (as the explainer tries) must be scored against
+        the same people as the original answers.
         """
         distance = (self._background["Age"] - age_bucket).abs().sort_values(kind="stable")
         return self._background.loc[distance.index[:BACKGROUND_ROWS]]
@@ -221,9 +221,6 @@ class RiskModel:
             feature: float("nan") if feature in unknown else self._feature_value(feature, patient)
             for feature in self.feature_names
         }
-        return self.row_frame(row)
-
-    def row_frame(self, row):
         return pd.DataFrame([row], columns=self.feature_names)
 
     def _feature_value(self, feature, patient):

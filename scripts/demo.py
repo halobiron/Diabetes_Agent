@@ -56,6 +56,7 @@ AGENT_NAMES = {
     "diagnosis": "Agent chẩn đoán",
     "advisor": "Agent tư vấn",
     "orchestrator": "Agent điều phối",
+    "memory": "Agent bộ nhớ",
 }
 
 

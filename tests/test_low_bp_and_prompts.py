@@ -63,7 +63,7 @@ def test_recommendation_keeps_only_actions_and_adds_the_mandatory_ones():
     agent = RecommendationAgent()
     agent.client = Replies("Chào bạn.\n\n**Việc nên làm:**\n- Đi bộ mỗi ngày [1]\n\nLưu ý: ...")
     safety = assess(60)
-    text = agent.recommend(PATIENT, "Low", [], None, safety, FEATURES)
+    text = agent.recommend(PATIENT, "Low", [], None, safety, FEATURES)["text"]
     lines = text.split("\n")
     assert all(line.startswith("- ") for line in lines)
     assert lines[0].startswith("- Khám bác sĩ khẩn cấp")
@@ -77,7 +77,7 @@ def test_recommendation_drops_bullets_that_repeat_a_code_written_action():
     agent.client = Replies(
         "- Đo lại huyết áp và gọi 115 nếu choáng\n- Cai thuốc lá\n- Hạn chế bia rượu\n- Đi bộ"
     )
-    text = agent.recommend(PATIENT, "Low", [], None, assess(60), FEATURES)
+    text = agent.recommend(PATIENT, "Low", [], None, assess(60), FEATURES)["text"]
     lines = text.split("\n")
     assert len(lines) == 4 and lines[-1] == "- Đi bộ"
 
@@ -85,8 +85,8 @@ def test_recommendation_drops_bullets_that_repeat_a_code_written_action():
 def test_answer_without_a_list_falls_back_with_urgent_advice_first():
     agent = RecommendationAgent()
     agent.client = Replies("Bạn ổn.")
-    text = agent.recommend(PATIENT, "Low", [], None, assess(60), FEATURES)
-    assert text.startswith("Hướng xử trí theo luật an toàn: Khám bác sĩ khẩn cấp")
+    text = agent.recommend(PATIENT, "Low", [], None, assess(60), FEATURES)["text"]
+    assert text.startswith("- Khám bác sĩ khẩn cấp")
     assert "Bỏ thuốc lá" in text
 
 
@@ -96,6 +96,26 @@ def test_explanation_states_the_escalation_itself():
     text = agent.explain(PATIENT, 0.05, FEATURES, None, assess(60), "none")
     assert text.startswith("**Khám bác sĩ khẩn cấp:")
     assert "≥ 140" in text
+
+
+def test_explanation_keeps_short_sentences_together_below_the_warning():
+    agent = ExplanationAgent()
+    agent.client = Replies("BMI ảnh hưởng đến kết quả.\n\nTuổi cũng góp phần.")
+    text = agent.explain(PATIENT, 0.05, FEATURES, None, assess(60), "none")
+    warning, reason = text.split("\n\n")
+    assert warning.startswith("**Khám bác sĩ khẩn cấp:")
+    assert reason == "BMI ảnh hưởng đến kết quả. Tuổi cũng góp phần."
+
+
+@pytest.mark.parametrize("long_answer", ["Dài. " * 4, "Dài " * 46, None])
+def test_overlong_or_unavailable_explanation_uses_supplied_drivers(long_answer):
+    agent = ExplanationAgent()
+    agent.client = Replies(long_answer) if long_answer else None
+    text = agent.explain(PATIENT, 0.05, FEATURES)
+    reason = text.split("\n\n")[0]
+    assert "Sức khỏe tổng quát" in reason
+    assert "Không có triệu chứng đi tiểu nhiều" in reason
+    assert "rượu" not in reason and "Dài" not in reason and len(reason.split()) <= 45
 
 
 def test_helpers():

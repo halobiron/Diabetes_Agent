@@ -83,17 +83,21 @@ def misleading(feature):
     return feature["feature"] in HARMFUL_HABITS and feature.get("impact", 0) < 0
 
 
+def driver_label(item):
+    name = item["feature"]
+    label = feature_label(name)
+    if name in SYMPTOM_FIELDS and item.get("value") == 0:
+        return f"không có triệu chứng {label.lower()}"
+    return label
+
+
 def driver_summary(feature_explanation, limit=3):
     """The main supplied drivers in Vietnamese, without numbers or raw feature names."""
     raising, lowering = [], []
     for item in supplied_features(feature_explanation)["features"]:
         if misleading(item) or not item.get("impact"):
             continue
-        name = item["feature"]
-        label = feature_label(name)
-        if name in SYMPTOM_FIELDS and item.get("value") == 0:
-            label = f"không có triệu chứng {label.lower()}"
-        (raising if item["impact"] > 0 else lowering).append(label)
+        (raising if item["impact"] > 0 else lowering).append(driver_label(item))
     groups = {"Làm tăng ước tính": raising, "Làm giảm ước tính": lowering}
     parts = [f"{title}: {', '.join(names[:limit])}" for title, names in groups.items() if names]
     return ". ".join(parts) or "Không có yếu tố nổi bật."
@@ -116,15 +120,25 @@ def urgent_action(safety):
     return f"{escalation_label(safety)}: {' '.join(safety.get('alerts', [])[:1])}".strip()
 
 
-def habit_actions(patient):
-    """Advice that must appear whenever the patient reported the habit."""
+def plain_action(text, kind="advice"):
+    """One item of the to-do list. `effect` is only for measures with a published reduction."""
+    return {"id": None, "kind": kind, "text": text, "detail": None, "effect": None}
+
+
+HABIT_ADVICE = {
+    "Smoker": "Bỏ thuốc lá; hỏi bác sĩ về hỗ trợ cai thuốc.",
+    "HvyAlcoholConsump": "Giảm rượu bia; hỏi bác sĩ nếu thấy khó tự giảm.",
+}
+
+
+def habit_actions(patient, covered=()):
+    """Advice that must appear whenever the patient reported the habit, unless `covered`."""
     answered = supplied_inputs(patient)
-    actions = []
-    if answered.get("smoker") in (1, True):
-        actions.append("Bỏ thuốc lá; hỏi bác sĩ về hỗ trợ cai thuốc.")
-    if answered.get("heavy_alcohol_consump") in (1, True):
-        actions.append("Giảm rượu bia; hỏi bác sĩ nếu thấy khó tự giảm.")
-    return actions
+    return [
+        advice
+        for feature, advice in HABIT_ADVICE.items()
+        if feature not in covered and answered.get(RiskModel.FEATURE_KEYS[feature]) in (1, True)
+    ]
 
 
 BLOOD_TEST = "xét nghiệm đường huyết"
@@ -146,11 +160,20 @@ def symptom_actions(patient, risk):
     ]
 
 
-def fixed_actions(patient, risk, safety):
-    """Every action written by code, most important first, without saying "blood test" twice."""
+def fixed_actions(patient, risk, safety, measures=()):
+    """Every action not written by an LLM, most important first, each topic once."""
     urgent = urgent_action(safety)
     tests = [] if BLOOD_TEST in (urgent or "") else symptom_actions(patient, risk)
-    return [*([urgent] if urgent else []), *tests, *habit_actions(patient)]
+    covered = {feature for item in measures for feature in item["factors"]}
+    return [
+        *([plain_action(urgent, "safety")] if urgent else []),
+        *map(plain_action, tests),
+        *(
+            {**plain_action(item["action"], "measure"), "id": item["id"], "effect": item["effect"]}
+            for item in measures
+        ),
+        *map(plain_action, habit_actions(patient, covered)),
+    ]
 
 
 # Topics of the code-written actions, to recognise an LLM bullet that says the same again.
@@ -177,7 +200,7 @@ def plain_symbols(text):
 
 
 def bullet_lines(text):
-    """Only the list items: the web turns every block of a recommendation into a to-do."""
+    """Only the list items; anything around the list is not an action."""
     items = re.findall(r"^[ \t]*(?:[-*•]|\d+[.)])[ \t]+(.+)$", plain_symbols(text), re.MULTILINE)
     items = [item.strip() for item in items if not item.rstrip(" *").endswith(":")]
     if not items:

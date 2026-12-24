@@ -20,7 +20,6 @@ if str(PROJECT_ROOT) not in sys.path:
 from core.config import get_settings
 from main import build_agent, build_symptom_agent
 from tools.audit_logger import AuditLogger
-from tools.what_if import ASKABLE_FIELDS
 
 app = FastAPI(title="API hỗ trợ đánh giá nguy cơ sức khỏe")
 settings = get_settings()
@@ -99,6 +98,20 @@ def _get_symptom_agent():
                 ) from exc
         return _symptom_agent
 
+
+# Yes/no inputs the patient may decline to answer (same list as web's followup-fields.ts).
+ASKABLE_FIELDS = (
+    "family_history",
+    "phys_activity",
+    "smoker",
+    "high_chol",
+    "heart_disease_or_attack",
+    "stroke",
+    "diff_walk",
+    "heavy_alcohol_consump",
+    "fruits",
+    "veggies",
+)
 
 # Same limits as web/lib/profile-form.ts. The models were trained on adults only.
 LIMITS = {

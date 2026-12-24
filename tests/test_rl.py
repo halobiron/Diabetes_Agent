@@ -19,7 +19,7 @@ from rl.policy import (
     make_random_policy,
     train_q_learning,
 )
-from tests.test_orchestrator import FakeFeatureExplainer, FakeMemory, NoWhatIf, Recorder
+from tests.test_orchestrator import FakeFeatureExplainer, FakeMemory, Recorder
 from tools.safety import SafetyGuard
 
 
@@ -120,6 +120,9 @@ class FakeRetriever:
         self.calls.append(broaden)
         return [] if not broaden else [{"relevance": 0.6}, {"relevance": 0.5}]
 
+    def measures(self, patient):
+        return []
+
 
 class FixedPolicy:
     metadata = {"version": "fixed", "feedback": "simulated"}
@@ -142,7 +145,6 @@ def make_orchestrator(policy):
         feature_explainer=FakeFeatureExplainer(),
         retrieval_agent=retriever,
         safety_guard=SafetyGuard(),
-        what_if=NoWhatIf(),
         support_policy=policy,
     )
     return orchestrator, retriever

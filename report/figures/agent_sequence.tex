@@ -18,7 +18,7 @@
 }
 \node[phase] at (6.6,-1.0) {Giao diện $\rightarrow$ FastAPI kiểm tra hồ sơ và chọn nhánh $\rightarrow$ Orchestrator};
 \draw[call] (0,-1.8) -- node[msg,above] {Đánh giá hồ sơ} (2.2,-1.8);
-\node[msg,text width=2.4cm] at (2.2,-2.5) {Gọi mô hình theo nhánh\\và FeatureExplainer};
+\node[msg,text width=3.4cm] at (2.2,-2.5) {Gọi mô hình theo nhánh\\và FeatureExplainer};
 \draw[reply] (2.2,-3.2) -- node[msg,above] {Kết quả dự đoán} (0,-3.2);
 \draw[call] (0,-3.9) -- node[msg,above] {Đọc lịch sử cùng mã hồ sơ} (4.4,-3.9);
 \draw[reply] (4.4,-4.6) -- node[msg,above] {Lịch sử và thay đổi từ ChromaDB} (0,-4.6);
@@ -32,7 +32,7 @@
 \draw[call] (6.6,-10.2) -- node[msg,above] {Bằng chứng, hồ sơ, lịch sử, an toàn} (11,-10.2);
 \draw[reply] (11,-10.9) -- node[msg,above] {Khuyến nghị} (6.6,-10.9);
 \draw[reply] (6.6,-11.6) -- node[msg,above] {Khuyến nghị} (0,-11.6);
-\node[phase] at (6.6,-12.35) {Orchestrator xử lý bất đồng và chạy QPolicy. Nếu cần, gọi lại truy xuất, luật và khuyến nghị.\\Quy tắc an toàn được ưu tiên. Tiếp theo chạy mô phỏng what-if khi đủ điều kiện.};
+\node[phase] at (6.6,-12.35) {Orchestrator xử lý bất đồng và chạy QPolicy. Nếu cần, gọi lại truy xuất, luật và khuyến nghị.\\Quy tắc an toàn được ưu tiên.};
 \draw[call] (0,-13.3) -- node[msg,above] {Yêu cầu giải thích kết quả cuối} (6.6,-13.3);
 \draw[call] (6.6,-14.0) -- node[msg,above] {Dự đoán, đặc trưng, lịch sử, an toàn, trạng thái bằng chứng} (13.2,-14.0);
 \draw[reply] (13.2,-14.7) -- node[msg,above] {Lời giải thích} (6.6,-14.7);

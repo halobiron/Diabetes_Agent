@@ -12,7 +12,6 @@ from models.risk_model import RiskModel
 from rl.policy import QPolicy
 from tools.explainability import FeatureExplainer
 from tools.safety import SafetyGuard
-from tools.what_if import WhatIfSimulator
 
 BASE_DIR = Path(__file__).resolve().parent
 CHROMA_PATH = Path(os.getenv("CHROMA_PATH", str(BASE_DIR / "data" / "chroma")))
@@ -44,7 +43,6 @@ def build_agent():
         retrieval_agent=retriever,
         safety_guard=safety_guard,
         support_policy=support_policy,
-        what_if=WhatIfSimulator(model),
     )
 
 
@@ -64,7 +62,6 @@ def build_symptom_agent(base_agent):
         retrieval_agent=base_agent.retriever,
         safety_guard=base_agent.safety_guard,
         support_policy=base_agent.support_policy,
-        what_if=WhatIfSimulator(model),
     )
 
 

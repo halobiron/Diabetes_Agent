@@ -1,6 +1,9 @@
+import re
+
 from agents.llm_client import complete, llm_client
 from agents.llm_context import (
     STYLE_RULES,
+    driver_label,
     driver_summary,
     escalation_label,
     is_symptom_assessment,
@@ -12,12 +15,8 @@ from agents.llm_context import (
     urgent_action,
 )
 from memory.context import describe_memory
-from tools.vietnamese import (
-    EVIDENCE_LABELS,
-    METHOD_LABELS,
-    RISK_LABELS,
-    feature_label,
-)
+from tools.patient_guidance import OVERWEIGHT_BMI
+from tools.vietnamese import EVIDENCE_LABELS, RISK_LABELS
 
 
 class ExplanationAgent:
@@ -55,17 +54,21 @@ class ExplanationAgent:
         Guideline evidence status: {EVIDENCE_LABELS.get(evidence_status, "chưa rõ")}
 
         Mô hình chỉ ước tính nguy cơ đái tháo đường, không ước tính bệnh nào khác; gọi đúng tên đó.
-        Giải thích đơn giản cho người dùng vì sao mô hình ra ước tính này, trong tối đa 2 đoạn
-        ngắn (dưới 100 từ), không tiêu đề, không danh sách. Mức xử trí là
-        "{escalation_label(safety)}": nếu nhắc đến thì dùng đúng cụm này, không nói nặng hay nhẹ
-        hơn. Nếu luật an toàn nâng mức so với mô hình, nói rõ vì sao. Chỉ dùng lịch sử để mô tả
-        số đo thay đổi, không kết luận bệnh tiến triển hay cải thiện.
+        Viết một đoạn 2–3 câu ngắn, tối đa 45 từ, ngay dưới mức nguy cơ trên màn hình.
+        Giải thích bằng lời dễ hiểu 1–3 yếu tố chính đã làm tăng hoặc giảm ước tính.
+        Chỉ dùng các yếu tố trong Main model drivers và số liệu người dùng đã cung cấp.
+        Không suy diễn nguyên nhân hay chẩn đoán. Không lặp mức nguy cơ, tỷ lệ, cảnh báo
+        hoặc lời khuyên đã hiện riêng. Không tiêu đề, không danh sách.
+        Nếu nhắc lịch sử, chỉ mô tả số đo thay đổi, không kết luận bệnh tiến triển hay cải thiện.
         Never compare probabilities across model versions.
         {STYLE_RULES}
         """
 
         try:
-            text = plain_symbols(complete(self.client, self.model_name, prompt)).strip()
+            text = " ".join(plain_symbols(complete(self.client, self.model_name, prompt)).split())
+            # Keep the whole thought or use the model's drivers. Never clip a qualifier.
+            if len(text.split()) > 45 or len(re.split(r"(?<=[.!?])\s+", text)) > 3:
+                text = self._driver_text(feature_explanation or {})
             urgent = urgent_action(safety)
             return f"**{urgent}**\n\n{text}" if urgent else text
         except Exception:
@@ -92,15 +95,15 @@ class ExplanationAgent:
     ):
         bmi = patient_data["bmi"]
         features = (feature_explanation or {}).get("features", [])
-        if features:
-            driver_text = self._driver_text(feature_explanation)
+        if features or is_symptom_assessment(patient_data):
+            driver_text = self._driver_text(feature_explanation or {})
         else:
             driver_text = self._threshold_text(patient_data)
         memory_text = describe_memory(memory_context)
 
         return (
+            f"{driver_text.strip()}\n\n"
             f"Mô hình ước tính nguy cơ {self._estimate(patient_data, prob, risk)} với BMI tính được là {bmi:.1f}. "
-            f"{driver_text}"
             f"{self._defaults_text(patient_data)}{memory_text}"
             f"{self._safety_text(safety)}{self._evidence_text(evidence_status)}"
         )
@@ -114,30 +117,25 @@ class ExplanationAgent:
 
     def _driver_text(self, feature_explanation):
         """Describe only what the model used; auto-filled inputs are not claimed as patient facts."""
-        method_key = feature_explanation.get("method", "model")
-        method = METHOD_LABELS.get(method_key, method_key)
         features = [
             f
-            for f in feature_explanation["features"]
-            if not f.get("defaulted") and not misleading(f)
-        ]
-        raising = [f["feature"] for f in features if f["direction"] == "raises risk"][:3]
-        lowering = [f["feature"] for f in features if f["direction"] == "lowers risk"][:2]
+            for f in feature_explanation.get("features", [])
+            if not f.get("defaulted") and not misleading(f) and f["direction"] != "no effect"
+        ][:3]
         parts = []
-        if raising:
-            parts.append(f"tăng nguy cơ: {', '.join(map(feature_label, raising))}")
-        if lowering:
-            parts.append(f"giảm nguy cơ: {', '.join(map(feature_label, lowering))}")
-        if not parts:
-            return f"Giải thích bằng {method} không tìm thấy đầu vào có tác động đáng kể. "
-        return f"Giải thích bằng {method} cho thấy {'; '.join(parts)}. "
+        for direction, verb in (("raises risk", "tăng"), ("lowers risk", "giảm")):
+            names = [driver_label(f) for f in features if f["direction"] == direction]
+            if names:
+                factors = ", ".join(names)
+                parts.append(f"{factors[0].upper()}{factors[1:]} làm {verb} mức nguy cơ ước tính.")
+        return " ".join(parts) or "Mô hình chưa xác định được yếu tố nào ảnh hưởng rõ đến kết quả."
 
     def _threshold_text(self, patient_data):
         """Used only when no model explanation is available: plain range checks, not model output."""
         notable = []
         if patient_data["age"] >= 55:
             notable.append("tuổi cao")
-        if patient_data["bmi"] >= 30:
+        if patient_data["bmi"] >= OVERWEIGHT_BMI:
             notable.append("BMI cao")
         if patient_data["bp"] >= 140:
             notable.append("huyết áp cao")

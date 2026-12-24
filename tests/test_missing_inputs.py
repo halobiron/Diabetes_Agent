@@ -7,7 +7,6 @@ import pytest
 
 from models.risk_model import BACKGROUND_ROWS, RiskModel
 from tools.explainability import FeatureExplainer
-from tools.what_if import WhatIfSimulator
 
 ROOT = Path(__file__).resolve().parents[1]
 MEASURED = {"age": 60, "height_cm": 165, "weight_kg": 80, "bp": 140}
@@ -80,14 +79,8 @@ def test_complete_answers_are_scored_directly(model):
     assert model.probability(row) == float(model.model.predict_proba(row)[0][1])
 
 
-def test_explanations_and_scenarios_work_with_unanswered_inputs(model):
+def test_explanations_work_with_unanswered_inputs(model):
     patient = model.prepare_patient(MEASURED)
     features = FeatureExplainer(model).explain(patient)["features"]
     assert all(np.isfinite([f["value"], f["impact"]]).all() for f in features)
     assert all(f["impact"] == 0 for f in features if f["defaulted"])
-    simulator = WhatIfSimulator(model)
-    before = simulator.scenarios(patient)["probability_before"]
-    assert before == model.assess(MEASURED)[0]
-    question = simulator.most_informative_unknown(patient)
-    low, high = sorted((question["probability_if_no"], question["probability_if_yes"]))
-    assert low < before < high

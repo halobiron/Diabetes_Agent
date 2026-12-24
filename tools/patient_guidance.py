@@ -1,12 +1,15 @@
-"""Source-backed reference displays and one actionable follow-up question.
+"""Source-backed reference displays.
 
 Reference bands explain BMI and blood pressure, not model probability or diagnoses.
 """
 
 BMI_SOURCE = {
-    "title": "CDC — Adult BMI",
-    "url": "https://www.cdc.gov/bmi/adult-calculator/index.html",
+    "title": "Bộ Y tế, Quyết định 2892/QĐ-BYT (2022)",
+    "url": "https://hoatieu.vn/phap-luat/quyet-dinh-2892-qd-byt-2022-tai-lieu-chuyen-mon-huong-dan-chan-doan-dieu-tri-benh-beo-phi-217088",
 }
+# WHO cut-offs for Asian adults, as adopted by the Vietnamese Ministry of Health (Table 4.1).
+UNDERWEIGHT_BMI = 18.5
+OVERWEIGHT_BMI = 23
 BP_SOURCE = {
     "title": "AHA — Blood pressure readings",
     "url": "https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings",
@@ -49,10 +52,11 @@ def measurement_scales(patient):
     age = patient.get("age") or 0
     bmi_bands = (
         [
-            _band(None, 18.5, "Thiếu cân", "warning"),
-            _band(18.5, 25, "Khoảng cân nặng khỏe mạnh", "success"),
-            _band(25, 30, "Thừa cân", "warning"),
-            _band(30, None, "Béo phì", "danger"),
+            _band(None, UNDERWEIGHT_BMI, "Thiếu cân", "warning"),
+            _band(UNDERWEIGHT_BMI, OVERWEIGHT_BMI, "Bình thường", "success"),
+            _band(OVERWEIGHT_BMI, 25, "Thừa cân", "warning"),
+            _band(25, 30, "Béo phì độ I", "danger"),
+            _band(30, None, "Béo phì độ II", "danger"),
         ]
         if age >= 20
         else []
@@ -64,7 +68,7 @@ def measurement_scales(patient):
         patient.get("bmi"),
         (10, 45),
         bmi_bands,
-        "Phân nhóm CDC cho người từ 20 tuổi; BMI là chỉ số sàng lọc, không phải mục tiêu cân nặng cá nhân."
+        "Phân nhóm của Bộ Y tế, theo tiêu chuẩn WHO cho người châu Á, áp dụng từ 20 tuổi; BMI là chỉ số sàng lọc, không phải mục tiêu cân nặng cá nhân."
         if age >= 20
         else "Không áp dụng thang BMI người lớn cho người dưới 20 tuổi; cần đánh giá theo tuổi và giới.",
         [BMI_SOURCE],
@@ -87,39 +91,3 @@ def measurement_scales(patient):
         [BP_SOURCE],
     )
     return [bmi, bp]
-
-
-RISK_FACTOR_QUESTIONS = {
-    "FamilyHistory": "Bố, mẹ hoặc anh chị em ruột của bạn có ai từng được chẩn đoán tiểu đường không?",
-    "PhysActivity": "Trong 30 ngày qua, bạn có vận động thể chất ngoài công việc (đi bộ, chạy, thể thao) không?",
-    "Smoker": "Bạn đã từng hút ít nhất 100 điếu thuốc (khoảng 5 bao) trong đời chưa?",
-    "HighChol": "Bác sĩ đã từng cho biết bạn bị cholesterol cao chưa?",
-    "HeartDiseaseorAttack": "Bạn đã từng được chẩn đoán bệnh mạch vành hoặc nhồi máu cơ tim chưa?",
-    "Stroke": "Bạn đã từng bị đột quỵ chưa?",
-    "DiffWalk": "Bạn có gặp khó khăn nghiêm trọng khi đi bộ hoặc leo cầu thang không?",
-    "HvyAlcoholConsump": "Bạn có uống nhiều rượu bia không (nam trên 14 ly, nữ trên 7 ly mỗi tuần)?",
-    "Fruits": "Bạn có ăn trái cây ít nhất một lần mỗi ngày không?",
-    "Veggies": "Bạn có ăn rau ít nhất một lần mỗi ngày không?",
-}
-
-
-def _risk_factor_question(unknown):
-    low, high = sorted((unknown["probability_if_no"], unknown["probability_if_yes"]))
-    return {
-        "id": unknown["field"],
-        "kind": "risk_factor",
-        "source": "model_sensitivity",
-        "field": unknown["field"],
-        "question": RISK_FACTOR_QUESTIONS[unknown["feature"]],
-        "reason": (
-            f"Mục này chưa được cung cấp nên ước tính đang được lấy trung bình trên các câu trả lời có thể có. Tùy câu trả lời, xác suất ước tính"
-            f" nằm trong khoảng {low:.1%} đến {high:.1%}; đây là mục còn thiếu có ảnh hưởng lớn nhất."
-            " Bạn có thể bỏ qua; hệ thống sẽ không hỏi lại mục này trong hồ sơ."
-        ),
-        "model_note": "Câu trả lời được đưa vào mô hình và có thể đổi xác suất, cảnh báo và khuyến nghị.",
-    }
-
-
-def build_followup(unknown):
-    """Ask for the missing model input with the largest estimated effect, if there is one."""
-    return _risk_factor_question(unknown) if unknown else None

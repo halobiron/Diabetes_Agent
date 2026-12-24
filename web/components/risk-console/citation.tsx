@@ -16,13 +16,13 @@ export function CitationLink({ citation }: { citation: Citation }) {
   const language = sourceLanguage(citation.lang);
   const badge = language ? (
     <>
-      <span aria-hidden="true" className="ml-1.5 rounded border border-border px-1 text-[10px] font-medium uppercase leading-4 text-muted no-underline">{language.code}</span>
+      <span aria-hidden="true" className="ml-1.5 rounded border border-control px-1 text-[11px] font-medium uppercase leading-4 text-muted no-underline">{language.code}</span>
       <span className="sr-only"> (nguồn {language.name})</span>
     </>
   ) : null;
   return citation.url ? (
-    <a href={citation.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-info underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-info">
-      {line}<ExternalLink aria-hidden="true" className="h-3 w-3" />{badge}<span className="sr-only"> (mở trang nguồn)</span>
+    <a href={citation.url} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+      {line}<ExternalLink aria-hidden="true" className="ml-1 inline h-3 w-3" />{badge}<span className="sr-only"> (mở trang nguồn)</span>
     </a>
   ) : (
     <span>{line}{badge}</span>

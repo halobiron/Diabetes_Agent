@@ -97,7 +97,7 @@ class MemoryAgent:
     )
     # Favourable ranges for adults: going past one (150 -> 50) is not an improvement.
     HEALTHY_RANGES = {
-        "bmi": (18.5, 24.9),
+        "bmi": (18.5, 22.9),
         "bp": (90, 120),
         "general_health": (1, 1),
         "mental_health_days": (0, 0),

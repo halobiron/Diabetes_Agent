@@ -14,7 +14,7 @@ Nguyên mẫu học tập: nhánh hồ sơ sức khỏe/lối sống dùng MLP�
 
 ## Capabilities and Constraints
 - Giao diện hoàn toàn tiếng Việt; giữ nguyên API /api/predict, /api/history, /api/health.
-- Giữ mọi chức năng: nhập liệu (có "Chưa rõ"), câu hỏi bổ sung, thang tham khảo, what-if, bằng chứng, vết agent.
+- Giữ mọi chức năng: nhập liệu (có "Chưa rõ"), câu hỏi bổ sung, thang tham khảo, bằng chứng, vết agent.
 - Nhánh triệu chứng yêu cầu tuổi 18–90 và 14 câu trả lời Có/Không; Chưa rõ không tự chuyển thành Không. Người dùng có thể chủ động chọn hồ sơ lối sống. Điểm của hai nhánh không so sánh trực tiếp.
 - Stack: Next.js 15, React 19, Tailwind 3, lucide-react.
 

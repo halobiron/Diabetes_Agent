@@ -43,5 +43,5 @@ def test_empty_answer_raises(content):
 def test_empty_answer_falls_back_in_the_agent():
     agent = RecommendationAgent()
     agent.client = fake_client(None)
-    text = agent.recommend({"age": 50, "bmi": 27, "bp": 130}, "Low")
+    text = agent.recommend({"age": 50, "bmi": 27, "bp": 130}, "Low")["text"]
     assert "đang dùng nội dung dự phòng" in text

@@ -156,6 +156,21 @@ def web_blocks(html, selector=None, exclude=None):
     return merge_lists(blocks)
 
 
+PUBMED_API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&retmode=xml&id="
+
+
+def pubmed_blocks(xml, sections=None, exclude=None):
+    """Từng câu trong tóm tắt của một bài báo; `sections` chọn phần (RESULTS, CONCLUSIONS...)."""
+    parts = BeautifulSoup(xml, "xml").find_all("AbstractText")
+    return [
+        ("p", sentence)
+        for part in parts
+        if not sections or part.get("Label") in sections
+        for sentence in SENTENCE_SPLIT.split(clean_text(part.get_text()))
+        if not (exclude and re.search(exclude, sentence))
+    ]
+
+
 def merge_lists(blocks):
     """Gộp các mục danh sách liên tiếp (vd triệu chứng) thành một khối, nối vào câu dẫn nếu có."""
     merged, items = [], []
@@ -353,12 +368,15 @@ def check_language(declared, passages):
 
 
 def process(source):
-    cache_ext = "pdf" if source["type"] == "pdf" else "html"
+    cache_ext = {"pdf": "pdf", "pubmed": "xml"}.get(source["type"], "html")
     cache_name = f"{source['id']}.{cache_ext}"
     lang = declared_language(source)
     if source["type"] == "pdf":
         data = fetch(source["url"], cache_name, binary=True)
         blocks = pdf_blocks(data, source.get("pages"), source.get("exclude"))
+    elif source["type"] == "pubmed":  # trang PubMed chặn tải tự động; NCBI có API cho việc này
+        xml = fetch(PUBMED_API + source["url"].rstrip("/").rsplit("/", 1)[-1], cache_name)
+        blocks = pubmed_blocks(xml, source.get("sections"), source.get("exclude"))
     else:
         html = fetch(source["url"], cache_name)
         blocks = web_blocks(html, source.get("selector"), source.get("exclude"))

@@ -15,6 +15,13 @@ FEATURES = {
 }
 STRONG = [{"relevance": 0.6, "text": "Test evidence.", "source_title": "ADA"}] * 2
 
+MEASURE = {
+    "id": "weight_loss",
+    "action": "Giảm cân",
+    "factors": ["BMI"],
+    "effect": {"percent": 16, "percent_max": None, "per": None, "study": "S", "citation": {}},
+}
+
 
 class FakeModel:
     risk_bands = None
@@ -73,33 +80,8 @@ class FakeRetriever:
             raise RuntimeError("embedding service down")
         return self.contexts
 
-    def citation(self, evidence_id):
-        return (
-            {"evidence_id": evidence_id, "source_title": "ADA"} if evidence_id != "gone" else None
-        )
-
-
-class NoWhatIf:
-    def scenarios(self, patient):
-        return {"probability_before": 0.6, "scenarios": [], "combined": None}
-
-    def most_informative_unknown(self, patient):
-        return None
-
-
-class FakeWhatIf:
-    def scenarios(self, patient):
-        entry = {"key": "weight_loss", "change": -0.1, "evidence_ids": ["ev-1", "gone"]}
-        return {"probability_before": 0.6, "scenarios": [entry], "combined": None}
-
-    def most_informative_unknown(self, patient):
-        return {
-            "feature": "Smoker",
-            "field": "smoker",
-            "probability_if_no": 0.5,
-            "probability_if_yes": 0.7,
-            "swing": 0.2,
-        }
+    def measures(self, patient):
+        return [MEASURE]
 
 
 class Recorder:
@@ -120,7 +102,7 @@ class Recorder:
         if self.fail:
             raise RuntimeError("llm down")
         self.recommend_kwargs = kwargs
-        return "advice"
+        return {"text": "advice", "actions": []}
 
 
 def build(recorder=None, memory=None, retriever=None, feature_explainer=None, guard=None):
@@ -134,7 +116,6 @@ def build(recorder=None, memory=None, retriever=None, feature_explainer=None, gu
             feature_explainer=feature_explainer or FakeFeatureExplainer(),
             retrieval_agent=retriever or FakeRetriever(),
             safety_guard=guard or SafetyGuard(),
-            what_if=NoWhatIf(),
         ),
         recorder,
     )
@@ -166,11 +147,12 @@ def test_fallback_texts_use_drivers_safety_and_evidence_status():
     )
     advice = RecommendationAgent().recommend(
         patient, "High", retrieved_context=[], safety=safety, feature_explanation=FEATURES
-    )
+    )["text"]
 
     assert "Hướng xử trí: Khám bác sĩ khẩn cấp" in explanation
     assert "Bằng chứng hướng dẫn cho hồ sơ này: không có" in explanation
-    assert "BMI, tăng huyết áp" in advice  # only the features that raise risk, in impact order
+    assert "BMI, tăng huyết áp" in explanation  # raising features only, in impact order
+    assert "BMI, tăng huyết áp" not in advice  # already in the explanation, never repeated
 
 
 @pytest.mark.parametrize(
@@ -241,37 +223,22 @@ def test_policy_failure_keeps_prediction_and_urgent_safety_result():
     assert any("chưa đầy đủ" in text for text in result["safety"]["disclaimers"])
 
 
-def test_counterfactuals_attach_citations_and_drive_the_followup():
+def test_evidence_trail_covers_the_factors_that_raise_risk():
     orchestrator, _ = build()
-    orchestrator.what_if = FakeWhatIf()
     result = orchestrator.run({"bp": 120})
-
-    scenario = result["what_if"]["scenarios"][0]
-    assert scenario["evidence"] == [{"evidence_id": "ev-1", "source_title": "ADA"}]
-    assert "evidence_ids" not in scenario
-    assert result["followup"]["field"] == "smoker"
     assert [item["feature"] for item in result["evidence_trail"]] == ["BMI", "HighBP"]
 
 
-def test_clinician_escalation_hides_what_if_and_extra_questions():
-    orchestrator, _ = build()
-    orchestrator.what_if = FakeWhatIf()
-    result = orchestrator.run({"bp": 190})
-
-    assert result["what_if"] is None and result["followup"] is None
-
-
-def test_what_if_failure_degrades_instead_of_failing_the_request():
-    class BrokenWhatIf:
-        def scenarios(self, patient):
-            raise RuntimeError("model unavailable")
-
-    orchestrator, _ = build()
-    orchestrator.what_if = BrokenWhatIf()
-    result = orchestrator.run({"bp": 120})
-
-    assert components(result) == ["what_if"]
-    assert result["what_if"] is None and result["probability"] == 0.6
+def test_prevention_measures_wait_while_care_comes_first():
+    for patient, offered in (
+        ({"bp": 120}, [MEASURE]),
+        ({"bp": 190}, []),
+        ({"bp": 120, "screening_mode": "symptoms"}, []),
+    ):
+        orchestrator, recorder = build()
+        orchestrator.model.assess = lambda data: (0.6, {"age": 50, "bmi": 31.0, **data})
+        orchestrator.run(patient)
+        assert recorder.recommend_kwargs["measures"] == offered
 
 
 def test_trace_records_every_step_with_timing_and_outcome():
@@ -285,7 +252,6 @@ def test_trace_records_every_step_with_timing_and_outcome():
         "retriever",
         "safety_guard",
         "recommender",
-        "what_if",
         "explainer",
         "memory_store",
     ]

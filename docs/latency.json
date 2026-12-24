@@ -3,44 +3,44 @@
   "repeats_per_input": 10,
   "note": "In-process TestClient on one machine, no LLM, no network; not a load test.",
   "predict_cold_start_ms": {
-    "nguy_co_thap": 19304.9
+    "nguy_co_thap": 15610.6
   },
   "predict_warm": {
     "n": 30,
-    "mean_ms": 231.4,
-    "median_ms": 287.4,
-    "p95_ms": 340.5,
-    "max_ms": 404.8
+    "mean_ms": 79.1,
+    "median_ms": 77.6,
+    "p95_ms": 98.2,
+    "max_ms": 101.4
   },
   "predict_warm_by_profile": {
     "nguy_co_thap": {
       "n": 10,
-      "mean_ms": 284.9,
-      "median_ms": 289.3,
-      "p95_ms": 307.9,
-      "max_ms": 307.9
+      "mean_ms": 78.6,
+      "median_ms": 79.4,
+      "p95_ms": 89.5,
+      "max_ms": 89.5
     },
     "nguy_co_cao": {
       "n": 10,
-      "mean_ms": 318.8,
-      "median_ms": 314.8,
-      "p95_ms": 404.8,
-      "max_ms": 404.8
+      "mean_ms": 82.7,
+      "median_ms": 78.1,
+      "p95_ms": 101.4,
+      "max_ms": 101.4
     },
     "huyet_ap_cao": {
       "n": 10,
-      "mean_ms": 90.5,
-      "median_ms": 90.1,
-      "p95_ms": 96.2,
-      "max_ms": 96.2
+      "mean_ms": 75.9,
+      "median_ms": 74.6,
+      "p95_ms": 85.1,
+      "max_ms": 85.1
     }
   },
   "predict_pipeline_total_ms": {
     "n": 30,
-    "mean_ms": 225.4,
-    "median_ms": 281.6,
-    "p95_ms": 333.9,
-    "max_ms": 398.1
+    "mean_ms": 73.9,
+    "median_ms": 72.2,
+    "p95_ms": 92.3,
+    "max_ms": 95.0
   },
   "predict_component_ms": {
     "explainer": {
@@ -48,28 +48,28 @@
       "mean_ms": 0.0,
       "median_ms": 0.0,
       "p95_ms": 0.0,
-      "max_ms": 0.0
+      "max_ms": 0.1
     },
     "feature_explainer": {
       "n": 30,
-      "mean_ms": 38.0,
-      "median_ms": 36.0,
-      "p95_ms": 46.0,
-      "max_ms": 52.7
+      "mean_ms": 30.3,
+      "median_ms": 30.0,
+      "p95_ms": 35.9,
+      "max_ms": 38.3
     },
     "memory_search": {
       "n": 30,
-      "mean_ms": 0.9,
-      "median_ms": 0.9,
-      "p95_ms": 1.1,
+      "mean_ms": 1.0,
+      "median_ms": 1.0,
+      "p95_ms": 1.2,
       "max_ms": 1.2
     },
     "memory_store": {
       "n": 30,
-      "mean_ms": 12.5,
-      "median_ms": 12.6,
-      "p95_ms": 14.3,
-      "max_ms": 14.4
+      "mean_ms": 11.0,
+      "median_ms": 10.8,
+      "p95_ms": 13.2,
+      "max_ms": 13.4
     },
     "recommender": {
       "n": 30,
@@ -80,24 +80,24 @@
     },
     "retriever": {
       "n": 30,
-      "mean_ms": 25.1,
-      "median_ms": 24.1,
-      "p95_ms": 33.9,
-      "max_ms": 39.7
+      "mean_ms": 22.2,
+      "median_ms": 19.8,
+      "p95_ms": 35.3,
+      "max_ms": 37.5
     },
     "risk_model": {
       "n": 30,
-      "mean_ms": 9.7,
-      "median_ms": 9.4,
-      "p95_ms": 12.9,
-      "max_ms": 14.2
+      "mean_ms": 8.3,
+      "median_ms": 8.0,
+      "p95_ms": 10.8,
+      "max_ms": 13.0
     },
     "safety_guard": {
       "n": 30,
       "mean_ms": 0.0,
       "median_ms": 0.0,
       "p95_ms": 0.0,
-      "max_ms": 0.1
+      "max_ms": 0.0
     },
     "support_policy": {
       "n": 30,
@@ -105,46 +105,39 @@
       "median_ms": 0.0,
       "p95_ms": 0.0,
       "max_ms": 0.0
-    },
-    "what_if": {
-      "n": 30,
-      "mean_ms": 138.0,
-      "median_ms": 191.1,
-      "p95_ms": 235.7,
-      "max_ms": 275.3
     }
   },
   "chat_cold_start_ms": {
-    "HbA1c bao nhiêu thì được chẩn đoán là đái tháo đường?": 97.9
+    "HbA1c bao nhiêu thì được chẩn đoán là đái tháo đường?": 85.6
   },
   "chat_warm": {
     "n": 30,
-    "mean_ms": 23.4,
-    "median_ms": 23.8,
-    "p95_ms": 33.5,
-    "max_ms": 38.0
+    "mean_ms": 21.7,
+    "median_ms": 22.7,
+    "p95_ms": 26.9,
+    "max_ms": 32.7
   },
   "chat_warm_by_question": {
     "HbA1c bao nhiêu thì được chẩn đoán là đái tháo đường?": {
       "n": 10,
-      "mean_ms": 26.3,
-      "median_ms": 24.0,
-      "p95_ms": 38.0,
-      "max_ms": 38.0
+      "mean_ms": 24.4,
+      "median_ms": 23.3,
+      "p95_ms": 32.7,
+      "max_ms": 32.7
     },
     "Người tiền đái tháo đường nên ăn những gì?": {
       "n": 10,
-      "mean_ms": 24.7,
-      "median_ms": 24.7,
-      "p95_ms": 26.1,
-      "max_ms": 26.1
+      "mean_ms": 23.8,
+      "median_ms": 23.3,
+      "p95_ms": 26.9,
+      "max_ms": 26.9
     },
     "Thủ đô của nước Pháp là thành phố nào?": {
       "n": 10,
-      "mean_ms": 19.2,
-      "median_ms": 19.0,
-      "p95_ms": 21.2,
-      "max_ms": 21.2
+      "mean_ms": 16.9,
+      "median_ms": 16.5,
+      "p95_ms": 21.0,
+      "max_ms": 21.0
     }
   }
 }

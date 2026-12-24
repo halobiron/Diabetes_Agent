@@ -1,10 +1,10 @@
 # Kiểm thử và demo
 
-Kết quả ngày 23/12/2026, chạy trên Windows với Python 3.11 và Neo4j thật (KB `corpus-2026-12-23`):
+Kết quả ngày 24/12/2026, chạy trên Windows với Python 3.11 và Neo4j thật (KB `corpus-2026-12-24`):
 
 | Phần | Kết quả |
 |---|---|
-| Kiểm thử backend | 439 đạt, độ phủ 91% |
+| Kiểm thử backend | 431 đạt, độ phủ 92% |
 | Kiểm thử web, lint, typecheck, build | 13 kiểm thử đạt, không lỗi |
 | Demo tích hợp `--require-neo4j` | 16/16 ca, `kb_source=KnowledgeGraph` ([kết quả rút gọn](neo4j_verification.json)) |
 

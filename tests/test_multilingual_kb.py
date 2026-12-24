@@ -73,6 +73,9 @@ class StubKB:
     def risk_factor_terms(self):
         return {}
 
+    def interventions(self):
+        return []
+
     def support_for_factor_ids(self, factors, limit=50):
         return []
 

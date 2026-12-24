@@ -1,66 +1,33 @@
 {
-  "timestamp": "2026-12-23T14:25:56.437396+00:00",
+  "timestamp": "2026-12-24T05:49:31.389086+00:00",
   "runtime": "Windows local; Python 3.11 (.venv); Neo4j 5.26.32 (Docker neo4j:5-community)",
-  "kb_version": "corpus-2026-12-23",
+  "kb_version": "corpus-2026-12-24",
   "kb_source": "KnowledgeGraph",
   "graph_checks": {
     "stats": {
-      "nodes": 426,
-      "relationships": 408
+      "nodes": 443,
+      "relationships": 424
     },
-    "evidence_count": 373,
+    "evidence_count": 381,
     "support_count": 13,
     "support_sample": [
       {
-        "risk_factor": "high_bmi",
         "factor_key": "BMI",
-        "support_id": "lifestyle_program",
         "support_name": "Chương trình thay đổi lối sống",
-        "support_labels": [
-          "Entity",
-          "Intervention"
-        ],
-        "relation": "ADDRESSES",
         "evidence_id": "ev-who-diabetes-6dcdf201",
-        "evidence": "Lifestyle changes are the best way to prevent or delay the onset of type 2 diabetes. To help prevent type 2 diabetes and its complications, people should: reach and keep a health body weight; stay physically active with at least 150 minutes of moderate exercise each week; eat a healthy diet and avoid sugar and saturated fat; not smoke tobacco.",
-        "source_id": "who-diabetes",
-        "source_title": "Diabetes fact sheet",
-        "url": "https://www.who.int/news-room/fact-sheets/detail/diabetes",
-        "lang": "en"
+        "url": "https://www.who.int/news-room/fact-sheets/detail/diabetes"
       },
       {
-        "risk_factor": "high_bmi",
         "factor_key": "BMI",
-        "support_id": "weight_loss",
         "support_name": "Giảm cân vừa phải",
-        "support_labels": [
-          "Entity",
-          "Intervention"
-        ],
-        "relation": "ADDRESSES",
         "evidence_id": "ev-moh-dtd-2020-e1c00c77",
-        "evidence": "Người thừa cân, béo phì cần giảm cân, mục tiêu giảm 5-10% trọng lượng cơ thể trong vòng 3-6 tháng. Do vậy mức năng lượng khẩu phần ăn cũng giảm dần, 250-500 kcal/ngày (giảm từng giai đoạn, không giảm đột ngột); Chế độ ăn tăng năng lượng ở những BN gầy yếu; Đạt được và duy trì mức cân nặng hợp lý; Cân nặng lý tưởng = Chiều cao (m) X chiều cao (m) X 22; Vòng eo < 80 cm (Nữ), vòng eo < 90 cm (Nam); Cân bằng năng lượng là: năng lượng ăn vào = năng lượng tiêu hao. Năng lượng được cung cấp từ thực phẩm: Glucid: 50 – 60% tổng năng lượng Lipid: 20 – 30% tổng năng lượng Protein: 15 – 20% tổng năng lượng Mức năng lượng của BN cần được cá nhân hóa dựa trên: thói quen ăn uống, tình trạng sức khỏe, phác đỗ điều trị, phong tục tập quán…; Có thể khởi đầu với mức năng lượng 20-30 kcal/kg cân nặng lý tưởng/ngày.",
-        "source_id": "moh-dtd-2020",
-        "source_title": "Hướng dẫn chẩn đoán và điều trị đái tháo đường típ 2 (QĐ 5481/QĐ-BYT, 2020)",
-        "url": "https://benhviendakhoabaria.vn/sites/default/files/files/tin-tuc/5481_dai_thao_duong_type_2.pdf",
-        "lang": "vi"
+        "url": "https://benhviendakhoabaria.vn/sites/default/files/files/tin-tuc/5481_dai_thao_duong_type_2.pdf"
       },
       {
-        "risk_factor": "high_bmi",
         "factor_key": "BMI",
-        "support_id": "weight_loss",
         "support_name": "Giảm cân vừa phải",
-        "support_labels": [
-          "Entity",
-          "Intervention"
-        ],
-        "relation": "ADDRESSES",
         "evidence_id": "ev-vinmec-tien-dtd-tien-trien-799a8df9",
-        "evidence": "Lựa chọn lối sống lành mạnh có thể giúp bạn ngăn ngừa tiền đái tháo đường và sự tiến triển của nó thành bệnh đái tháo đường type 2 - ngay cả với bệnh tiểu đường di truyền. Theo đó bạn cần cố gắng thực hiện các biện pháp sau đây: Duy trì chế độ ăn lành mạnh có lợi cho sức khỏe như ăn giảm chất ngọt, chất glucid, không uống rượu bia, không hút thuốc; Dành ít nhất 150 phút hoạt động thể chất aerobic vừa phải mỗi tuần hoặc khoảng 30 phút vào hầu hết các ngày trong tuần; Giảm cân nếu thừa cân nhiều; Kiểm soát huyết áp và cholesterol; Không hút thuốc lá. Có rất nhiều tác nhân gây ra bệnh đái tháo đường type 2 từ bệnh tiền đái tháo đường. Theo đó, việc phát hiện bệnh ở giai đoạn sớm có thể ngăn ngừa được bệnh tiến triển bằng cách thay đổi lối sống và duy trì chế độ dinh dưỡng phù hợp.",
-        "source_id": "vinmec-tien-dtd-tien-trien",
-        "source_title": "Tiền đái tháo đường và các tác nhân gây tiến triển thành bệnh đái tháo đường 2",
-        "url": "https://www.vinmec.com/vie/bai-viet/tien-dai-thao-duong-va-cac-tac-nhan-gay-tien-trien-thanh-benh-dai-thao-duong-2-vi",
-        "lang": "vi"
+        "url": "https://www.vinmec.com/vie/bai-viet/tien-dai-thao-duong-va-cac-tac-nhan-gay-tien-trien-thanh-benh-dai-thao-duong-2-vi"
       }
     ]
   },

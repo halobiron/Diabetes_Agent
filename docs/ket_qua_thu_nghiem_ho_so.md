@@ -26,7 +26,7 @@ Vòng 8 không phát hiện lỗi mới. Điều này không chứng minh hệ t
 | 3 | Một phần đã sửa: huyết áp tụt không được cảnh báo | Đã thêm luật BP-LOW-70 (khẩn cấp) và BP-LOW-90 (người từ 18 tuổi, sớm đi khám). Huyết áp 0 vẫn được nhận và đánh giá, chỉ kèm cảnh báo khẩn |
 | 4 | Trẻ em vẫn được dự đoán bằng mô hình người lớn | Tuổi 0, 5, 12 đều ra kết quả |
 | 5 | Bỏ trống câu hỏi phụ làm bỏ sót phần lớn người bệnh | Tỷ lệ phát hiện 80% → 29% ở lần thử đầu; đo lại khi bỏ trống mọi mục tùy chọn: 21%, chỉ bỏ trống 9 câu có/không: 68%. Độ tin cậy chỉ trừ tối đa 0,2 |
-| 13 | Mô phỏng "hạ huyết áp dưới 140" đưa ra con số sai | Ngưỡng mô hình là 130, mô phỏng dùng 139 (`tools/what_if.py:74`). Hứa 13,2%, thực tế vẫn 20,5%. Trên web, người đang 130 vẫn được khuyên hạ dưới 140 (11,9% → 6,0%) |
+| 13 | Mô phỏng "hạ huyết áp dưới 140" đưa ra con số sai | Ngưỡng mô hình là 130, mô phỏng dùng 139 (phần mô phỏng này đã được bỏ ngày 24/12/2026). Hứa 13,2%, thực tế vẫn 20,5%. Trên web, người đang 130 vẫn được khuyên hạ dưới 140 (11,9% → 6,0%) |
 
 ## Trung bình
 
@@ -122,7 +122,7 @@ Các bảng trên liệt kê triệu chứng quan sát được. 39 mục (khôn
 
 **Nhóm 4.** API và web dùng chung giới hạn: từ 18 tuổi, huyết áp 40–260, cao 100–250 cm, nặng 20–300 kg, BMI 10–80. Huyết áp ngoài khoảng được nhắc đo lại và gọi 115 nếu có triệu chứng. BMI gửi kèm phải khớp chiều cao, cân nặng. Trường gõ sai tên hoặc không hỗ trợ (kể cả `glucose`) bị từ chối thay vì bỏ qua lặng lẽ; `Male`/`male`/`M` đều nhận. `NaN`, `Infinity` trả 422 thay vì 500, và lỗi không lặp lại giá trị đã gửi.
 
-**Nhóm 5.** Mọi hồ sơ mức Cao đều có hướng xử trí ít nhất "Sớm khám bác sĩ", theo ngưỡng của chính mô hình. Nếu chỉ mô hình báo cao mà số đo không nguy hiểm, kịch bản "nếu thay đổi" vẫn hiện. Mô phỏng huyết áp nói đúng mốc 130 mà mô hình phân biệt. 300 hồ sơ ngẫu nhiên (cả hai chế độ): không còn hồ sơ nào mức Cao đi với "Theo dõi định kỳ", không lỗi máy chủ.
+**Nhóm 5.** Mọi hồ sơ mức Cao đều có hướng xử trí ít nhất "Sớm khám bác sĩ", theo ngưỡng của chính mô hình. Nếu chỉ mô hình báo cao mà số đo không nguy hiểm, kịch bản "nếu thay đổi" vẫn hiện. Mô phỏng huyết áp nói đúng mốc 130 mà mô hình phân biệt (toàn bộ phần mô phỏng đã được bỏ ngày 24/12/2026). 300 hồ sơ ngẫu nhiên (cả hai chế độ): không còn hồ sơ nào mức Cao đi với "Theo dõi định kỳ", không lỗi máy chủ.
 
 **Lỗi lẻ.**
 
