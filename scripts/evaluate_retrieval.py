@@ -42,7 +42,9 @@ TOP_K = ANSWER_PASSAGES
 
 def build_retriever(knowledge_graph):
     # min_relevance=0 so one search yields every score; thresholds are applied afterwards.
-    return RetrievalAgent(knowledge_graph, SemanticEmbeddingModel(), min_relevance=0.0)
+    retriever = RetrievalAgent(knowledge_graph, SemanticEmbeddingModel(), min_relevance=0.0)
+    retriever.client = None  # retrieval is measured here; no paid LLM calls
+    return retriever
 
 
 def ranked(retriever, question):

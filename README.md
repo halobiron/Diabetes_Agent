@@ -52,6 +52,24 @@ Full numbers and limits: [`docs/anh_xa_dac_trung_va_nguong_rui_ro.md`](docs/anh_
 Metrics live in [`artifacts/metrics.json`](artifacts/metrics.json). Local training writes
 `artifacts/risk_model.joblib`, `metrics.json`, and `model_card.md`.
 
+### UCI symptom model comparison
+
+Run `python scripts/train_symptom_model.py --compare-only` with PyTorch installed to
+evaluate 39 configurations, compare four neural families with two tree models on
+shared grouped folds, and check the monotonic residual candidate. This mode
+writes experimental results separately and preserves `artifacts/symptom_model.joblib`.
+
+Residual MLP led the initial search (ROC-AUC 0.9632). Across ten further splits
+of the same data, MLP and Residual MLP scored 0.9617 and 0.9612 respectively.
+The application keeps monotonic HistGradientBoosting. Monotonic Residual MLP
+detected 31 of 41 positives on the reused holdout, below the 80% recall threshold.
+The [search results](artifacts/uci_dl_comparison.json) include all configurations
+and nested cross-validation. The [comparison results](artifacts/uci_dl_resplits.json)
+include scores for six models, `monotonicity_checks` for the four neural
+ensembles fitted on 251 profiles and `candidate_check` for the model trained
+on 150 profiles. The experiment keeps weights in memory during evaluation.
+See [notebook section 2.2](report/training.ipynb) for the comparison.
+
 ## Architecture
 
 ```text
@@ -74,7 +92,7 @@ Orchestrator
 Structured response → UI tabs (Assessment / Evidence / History)
 ```
 
-The **local demo runs without paid API keys**. Risk scoring, feature drivers, RAG, memory, and safety layers work out of the box; explanation and recommendation use built-in fallbacks when no LLM key is set. Set `GEMINI_API_KEY` to have Gemini write them; `LLM_MODEL` overrides the default `gemini-3.5-flash-lite`.
+The **local demo runs without paid API keys**. Risk scoring, feature drivers, RAG, memory, and safety layers work out of the box; explanation, recommendation and chat answers use built-in fallbacks when no LLM key is set. Set `GEMINI_API_KEY` to have Gemini write them (chat answers are checked against the retrieved passages; the question is sent to Gemini); `LLM_MODEL` overrides the default `gemini-3.5-flash-lite`.
 
 Details: [`docs/architecture.md`](docs/architecture.md)
 

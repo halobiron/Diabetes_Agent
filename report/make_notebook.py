@@ -34,6 +34,12 @@ Notebook này **không huấn luyện lại** từ đầu (quy trình đầy đ�
 mỗi bảng được ghi ra `report/tables/*.tex` để báo cáo LaTeX `\\input` trực tiếp."""
 )
 
+md(
+    """Các đồ thị BRFSS dùng artifact đang phục vụ tại `artifacts/risk_model.joblib`.
+Mục 2.2 so sánh riêng các mô hình UCI. Điểm của mô hình ứng dụng nằm trong
+`artifacts/symptom_metrics.json`. Không gộp hai nguồn dữ liệu khi so sánh."""
+)
+
 code(
     """import json, sys
 from pathlib import Path
@@ -80,7 +86,7 @@ fig.tight_layout(); fig.savefig(OUT / "fig_split.png"); plt.show()""",
     "split",
 )
 
-md("## 2. So sánh các mô hình ứng viên (từ `metrics.json`)")
+md("## 2.1. BRFSS · So sánh năm mô hình đơn (từ `metrics.json`)")
 code(
     """order = ["logistic_regression", "random_forest", "lightgbm", "hist_gradient_boosting", "mlp"]
 labels = {"logistic_regression": "Hồi quy\\nlogistic", "random_forest": "Rừng\\nngẫu nhiên", "lightgbm": "LightGBM",
@@ -113,6 +119,40 @@ tex = ("\\\\begin{tabular}{@{}lccccc@{}}\\n\\\\toprule\\n"
 (TAB / "tab_models.tex").write_text(tex, encoding="utf-8")
 print(pd.DataFrame({"cv": cv, "val": va, "test": te}, index=order).round(5))""",
     "compare",
+)
+
+md(
+    """## 2.2. UCI Symptoms · So sánh bốn kiến trúc mạng và hai mô hình cây
+
+**Chọn cấu hình.** `scripts/compare_symptom_dl.py` thử 39 cấu hình trên 251 hồ sơ.
+Các hồ sơ giống nhau về tuổi và 14 câu trả lời luôn ở cùng fold. Mỗi cấu hình lấy trung bình
+đầu ra của sáu mạng. Chọn một cấu hình mỗi họ theo ROC-AUC trung bình của năm lần chia.
+Kết quả CV lồng nhau dùng ba fold bên trong để chọn cấu hình trước khi chấm ở fold ngoài.
+
+**So sánh.** `scripts/verify_symptom_dl.py` dùng 10 lần chia 5 fold khác trên cùng dữ liệu
+cho cả sáu mô hình. Các thanh ngang biểu diễn một độ lệch chuẩn giữa các lần chia.
+Đây là kiểm tra độ ổn định nội bộ. Precision, recall và specificity dùng ngưỡng 0,5."""
+)
+code(
+    """from report.uci_results import read_results, plot_comparison, latex_table
+uci, search, comparison = read_results(ROOT)
+for name in comparison["family_candidates"].values():
+    print(name, "AUC vòng chọn", vn(search["fixed"][name]["mean"][0]))
+print("AUC của quy trình chọn DL (CV lồng nhau)", vn(search["nested"]["all"]["mean"][0]))
+print(uci.drop(columns="key").round(5).to_string(index=False))
+fig = plot_comparison(uci, comparison)
+fig.savefig(OUT / "fig_uci_compare.png", dpi=210)
+(TAB / "tab_uci_models.tex").write_text(latex_table(uci), encoding="utf-8")
+plt.show()""",
+    "uci",
+)
+md(
+    """Residual MLP dẫn đầu vòng chọn cấu hình. Khi chia lại, MLP thường nhỉnh hơn
+Residual MLP khoảng 0,0005 AUC. Cả hai có thể giảm điểm khi thêm triệu chứng.
+Residual MLP đơn điệu giữ được ràng buộc nhưng recall thấp hơn HistGradientBoosting.
+Ứng dụng tiếp tục dùng HistGradientBoosting. Trong `artifacts/uci_dl_resplits.json`,
+`monotonicity_checks` lưu kiểm tra bốn mạng tổ hợp và `candidate_check` lưu kết quả
+của ứng viên huấn luyện trên 150 hồ sơ. Chạy `scripts/check_symptom_candidate.py` để kiểm tra lại."""
 )
 
 md("## 3. Đường ROC và Precision–Recall của mô hình được chọn (tập kiểm tra)")

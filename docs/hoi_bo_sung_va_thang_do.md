@@ -13,7 +13,7 @@ API trả `measurement_scales` cho BMI và huyết áp tâm thu: giá trị, vù
 
 ## Câu hỏi bổ sung
 
-- Giao diện gom mọi mục có/không chưa trả lời theo nhóm (gia đình, tiền sử bệnh, thói quen) để trả lời trong một lượt.
+- Giao diện hỏi từng câu một, kèm tiến độ. Triệu chứng, tiền sử và thói quen còn thiếu được gom thành ba câu chọn nhiều. Câu một đáp án tự sang câu sau; người dùng có thể bỏ qua, quay lại hoặc cập nhật kết quả bất cứ lúc nào sau câu trả lời đầu tiên.
 - Trả lời xong, web gửi lại hồ sơ đã đánh giá cùng câu trả lời. API chạy lại dự đoán, luật, truy xuất và khuyến nghị; trang kết quả tính lại tại chỗ và ghi số người ước tính của lượt trước.
 - "Chưa rõ" được giữ là chưa trả lời, không đổi thành "Không". Mục đã bỏ qua (`skipped_fields`) không bị hỏi lại.
 

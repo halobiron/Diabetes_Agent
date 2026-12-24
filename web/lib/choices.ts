@@ -19,3 +19,6 @@ export const HABITS: GroupItem[] = [
 ];
 
 export const GENERAL_HEALTH = ["Rất tốt", "Tốt", "Khá", "Trung bình", "Kém"];
+
+/** Sáu bậc học vấn của BRFSS (EDUCA), bộ dữ liệu huấn luyện mô hình; vị trí + 1 là giá trị gửi đi. */
+export const EDUCATION = ["Chưa đi học", "Lớp 1 đến 8", "Lớp 9 đến 11", "Tốt nghiệp THPT", "Trung cấp, cao đẳng", "Đại học trở lên"];

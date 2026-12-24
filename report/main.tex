@@ -52,10 +52,10 @@
 % Giữ thuật ngữ kỹ thuật của bản gốc; không dịch lại chỉ để tạo thay đổi.
 \newcommand{\khacpdf}[1]{\textcolor{red}{#1}}
 \newcommand{\capnhat}[1]{\textcolor{red}{#1}}
-% Sau khi duyệt, đổi \banDuyettrue thành \banDuyetfalse để gộp màu đỏ và ẩn chú giải.
+% Khi \banDuyetfalse, các thay đổi cũ và mới đều hiện màu đỏ.
 \definecolor{xanhDuyet}{HTML}{164DA6}
 \newif\ifbanDuyet
-\banDuyettrue
+\banDuyetfalse
 \ifbanDuyet\colorlet{mauDuyet}{xanhDuyet}\else\colorlet{mauDuyet}{red}\fi
 \DeclareRobustCommand{\choduyet}[1]{\leavevmode{\color{mauDuyet}#1}}
 \pdfstringdefDisableCommands{\def\choduyet#1{#1}}
@@ -64,6 +64,21 @@
 \input{cells/numbers.tex}
 \newcommand{\nbcell}[3][]{\par\medskip\noindent\textbf{Cell~\csname cell#2\endcsname{} của \texttt{training.ipynb}}: #3\par\smallskip\VerbatimInput[fontsize=\scriptsize,frame=leftline,rulecolor=\color{gray},framesep=4pt,breaklines=true,breakanywhere=true]{cells/#2.py}\par\medskip}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Màu câu hỏi và câu trả lời độc lập với các dấu sửa trong báo cáo.
+\definecolor{mauCauHoi}{HTML}{0045C4}
+\definecolor{mauTraLoi}{HTML}{C00000}
+\newcommand{\vandap}[3]{%
+  \par\addvspace{8pt}\noindent
+  \begin{minipage}{\linewidth}
+  \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}
+  \leftskip=0pt\rightskip=0pt\parfillskip=0pt plus 1fil
+  \emergencystretch=2em
+  \phantomsection\label{vd:#1}%
+  {\color{mauCauHoi}\bfseries Question #1. #2\par}
+  \vspace{3pt}
+  {\color{mauTraLoi}\textbf{Trả lời}\enspace #3\par}
+  \end{minipage}\par\addvspace{6pt}}
 
 \begin{document}
 
@@ -81,7 +96,7 @@
     \node[anchor=north] at ([xshift=311.8pt,yshift=-41.5pt]current page.north west) {HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG};
     \node[anchor=north] at ([xshift=311.8pt,yshift=-64.1pt]current page.north west) {KHOA CÔNG NGHỆ THÔNG TIN 1};
     \node[anchor=north] at ([xshift=311.8pt,yshift=-86.8pt]current page.north west) {BỘ MÔN PHÁT TRIỂN CÁC HỆ THỐNG THÔNG MINH};
-    \node[anchor=north,font=\bfseries\fontsize{20}{24}\selectfont] at ([xshift=314pt,yshift=-321.3pt]current page.north west) {BÁO CÁO PROJECT 01};
+    \node[anchor=north,font=\bfseries\fontsize{20}{24}\selectfont] at ([xshift=314pt,yshift=-321.3pt]current page.north west) {BÁO CÁO PROJECT THI};
     \node[anchor=north,font=\bfseries\fontsize{18}{20.8}\selectfont] at ([xshift=314pt,yshift=-395.8pt]current page.north west) {HỆ ĐA AGENT HỖ TRỢ SÀNG LỌC NGUY CƠ BỆNH\\TIỂU ĐƯỜNG};
     \node[anchor=north west] at ([xshift=154.8pt,yshift=-506.2pt]current page.north west) {Giảng viên hướng dẫn};
     \node[anchor=north west] at ([xshift=310.8pt,yshift=-506.2pt]current page.north west) {: PGS.TS. Trần Đình Quế};
@@ -105,7 +120,7 @@
 \choduyet{Thay đổi chính so với báo cáo nhánh \texttt{dev}}}\par\smallskip\fi
 Hệ thống hỗ trợ sàng lọc nguy cơ tiểu đường bằng hai nhánh dự đoán: hồ sơ sức khỏe và lối sống dùng tổ hợp MLP--LightGBM trên BRFSS 2015, \choduyet{hiệu chỉnh theo xét nghiệm HbA1c của NHANES}; hồ sơ bổ sung 14 triệu chứng dùng \choduyet{gradient boosting đơn điệu} hiệu chuẩn trên UCI Early Stage Diabetes Risk Prediction. API chọn nhánh theo dữ liệu người dùng cung cấp. Các agent chuyên trách dự đoán, truy xuất bằng chứng, giải thích và lưu lịch sử, dưới sự điều phối của Orchestrator và bộ luật an toàn.
 
-Nhánh BRFSS đạt AUC 0,82663, precision 30,39\% và recall 80,0\% trên 50.736 hồ sơ kiểm tra. Sau khi hiệu chỉnh và thêm tiền sử gia đình, nhánh này đạt \choduyet{AUC 0,847, recall 82,5\% và precision 32,1\%} trên 7.167 người của NHANES 2017--3/2020, bộ chưa dùng để học. Nhánh triệu chứng được huấn luyện sau khi loại hồ sơ trùng, còn 251 hồ sơ khác nhau; \choduyet{kiểm chứng chéo theo nhóm cho AUC 0,917, precision 89,6\% và recall 88,6\%} ở ngưỡng 0,5. Hai nguồn có đầu vào, nhãn và tỉ lệ ca dương khác nhau nên kết quả được đánh giá riêng. Cả hai nhánh chưa được kiểm chứng trên người Việt.
+Nhánh BRFSS đạt AUC 0,82663, precision 30,39\% và recall 80,0\% trên 50.736 hồ sơ kiểm tra. Sau khi hiệu chỉnh và thêm tiền sử gia đình, nhánh này đạt \choduyet{AUC 0,847, recall 82,5\% và precision 32,1\%} trên 7.167 người của NHANES 2017--3/2020, bộ chưa dùng để học. Nhánh triệu chứng được huấn luyện sau khi loại hồ sơ trùng, còn 251 hồ sơ khác nhau; \choduyet{kiểm chứng chéo theo nhóm cho AUC 0,917, precision 89,6\% và recall 88,6\%} ở ngưỡng 0,5. Trong 39 cấu hình học sâu trên UCI, \choduyet{Residual MLP dẫn đầu vòng chọn với AUC 0,9632}. Khi chia lại, MLP đạt 0,9617 và Residual MLP đạt 0,9612. Cả hai có thể giảm điểm khi thêm triệu chứng. Hai nguồn dữ liệu được đánh giá riêng. Cả hai nhánh chưa được kiểm chứng trên người Việt.
 
 Kho tri thức Neo4j gồm \choduyet{23 thực thể, 43 quan hệ nghiệp vụ và 381 đoạn bằng chứng từ 39 nguồn}, trong đó có hai hướng dẫn năm 2020 của Bộ Y tế. Truy xuất ngữ nghĩa kết hợp đồ thị tìm được đoạn đáp án trong ba kết quả đầu ở \choduyet{26/28 câu có nhãn (MRR 0,774) và 53/58 câu hỏi cụ thể}; bộ 40 câu độc lập có 26 câu tìm được đoạn trả lời trực tiếp trong ba kết quả đầu. Tám luật an toàn được ưu tiên hơn dự đoán và policy Q-learning. Hệ thống đạt \choduyet{431 kiểm thử backend}; luồng nhập triệu chứng và lưu/đọc hồ sơ được kiểm tra trên desktop và mobile. Dữ liệu ngoài Việt Nam, bộ đánh giá nhỏ và việc chưa có thử nghiệm lâm sàng giới hạn khả năng suy rộng của nguyên mẫu.
 
@@ -196,6 +211,13 @@ Hướng RAG gắn phản hồi với tri thức truy xuất ngoài mô hình \c
 Q-learning học giá trị hành động từ phần thưởng \cite{watkins1992,sutton2018}. Dự án áp dụng phương pháp này cho việc chọn bước hỗ trợ tiếp theo trong môi trường mô phỏng, dưới quyền ưu tiên của bộ luật. So sánh với bảng kiểm cố định giúp xem xét lợi ích của policy trong chính môi trường đó. Phạm vi đóng góp là tích hợp và kiểm chứng các kỹ thuật đã có trên một nguyên mẫu; báo cáo không đề xuất thuật toán học mới hoặc suy ra hiệu quả lâm sàng từ phần thưởng mô phỏng.
 
 \section{Đóng góp và cấu trúc báo cáo}
+Các câu vấn đáp 39--51 được đặt cạnh nội dung thực hành. Có thể tra theo nhóm dưới đây. Câu 1--38 về cơ sở lý thuyết và thực nghiệm nằm trong tiểu luận tổng hợp.
+\begin{itemize}[nosep]
+\item Dự đoán và ứng dụng web\quad \hyperref[vd:39]{39}, \hyperref[vd:40]{40}, \hyperref[vd:41]{41}, \hyperref[vd:42]{42}.
+\item Kiến trúc, tri thức và điều phối\quad \hyperref[vd:43]{43}, \hyperref[vd:44]{44}, \hyperref[vd:45]{45}, \hyperref[vd:46]{46}, \hyperref[vd:47]{47}, \hyperref[vd:48]{48}.
+\item Trình diễn, đánh giá và giới hạn\quad \hyperref[vd:49]{49}, \hyperref[vd:50]{50}, \hyperref[vd:51]{51}.
+\end{itemize}
+
 Các đóng góp chính:
 \begin{itemize}[nosep]
 \item Quy trình đánh giá tách dữ liệu huấn luyện, kiểm định và kiểm tra; so sánh mô hình đối chứng, hiệu chuẩn xác suất và công bố rõ phép đo hồi cứu khi ngưỡng được xem xét sau holdout.
@@ -227,7 +249,7 @@ Có trạng thái & Duy trì bộ nhớ & \code{MemoryAgent} lưu lịch sử tr
 Dựa trên tri thức & Suy luận trên tri thức tường minh & \code{RetrievalAgent}: KB Neo4j + tìm kiếm ngữ nghĩa\\
 Dựa trên mục tiêu (đơn giản) & Chọn chuỗi bước để đạt mục tiêu & \code{Orchestrator}: quy trình cố định; riêng việc ``thu thập thêm'' do policy chọn (tối đa \capnhat{2} bước)\\
 Agent học & Cải thiện từ dữ liệu, phần thưởng & \code{RiskModel}/\code{SymptomRiskModel} (\capnhat{MLP--LightGBM hoặc} gradient boosting); \code{QPolicy} (Q-learning)\\
-Sinh văn bản & Diễn đạt kết quả của các thành phần khác & \code{ExplanationAgent}, \code{RecommendationAgent} (LLM tùy chọn; mặc định dùng mẫu câu)\\
+Sinh văn bản & Diễn đạt kết quả của các thành phần khác & \code{ExplanationAgent}, \code{RecommendationAgent}\capnhat{, \code{RetrievalAgent.ask}} (LLM tùy chọn; mặc định dùng mẫu câu)\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -250,7 +272,6 @@ Chi phí phối hợp & Không có & Cần Orchestrator và định dạng dữ 
 \bottomrule
 \end{tabularx}
 \end{table}
-
 
 \textbf{Mô hình tổ chức.} Dự án dùng kiểu \emph{supervisor}: Orchestrator gọi \code{DiagnosisAgent}, \code{AdvisorAgent} và \code{MemoryAgent}. DiagnosisAgent chạy mô hình của nhánh đã chọn và giải thích đặc trưng; AdvisorAgent gọi RetrievalAgent, RecommendationAgent và ExplanationAgent. Orchestrator áp luật, xử lý bất đồng và chạy policy. Mỗi bước ghi agent sở hữu trong \code{trace}. Hai nhánh có mô hình và Orchestrator riêng, dùng chung KB, bộ nhớ và các công cụ an toàn; một yêu cầu không thay mô hình dùng chung của yêu cầu khác.
 
@@ -321,6 +342,8 @@ Tư vấn, trợ giúp & \code{ExplanationAgent}, \code{RecommendationAgent}, \c
 \end{tabularx}
 \end{table}
 
+\vandap{43}{Present the overall architecture of your Multi-Agent Development for Diabetes project. Explain the main components and their relationships. Why did you choose a Multi-Agent System instead of a single-agent architecture?}{FastAPI nhận hồ sơ và chuyển cho Orchestrator. Bộ điều phối gọi thành phần dự báo, đọc lịch sử, truy xuất Neo4j và đối chiếu với luật an toàn trước khi trả kết quả. Việc tách agent giúp kiểm thử riêng mô hình, nguồn bằng chứng và cách xử lý bất đồng. Một agent cũng có thể gọi các công cụ này. Chưa có thí nghiệm đối chứng cho thấy phân vai giúp tăng độ chính xác.}
+
 \section{Vai trò của các thành phần}
 \begin{table}[H]
 \centering
@@ -344,6 +367,8 @@ Tư vấn, trợ giúp & \code{ExplanationAgent}, \code{RecommendationAgent}, \c
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\vandap{44}{Identify the agents in your diabetes Multi-Agent System. For each agent, explain its responsibility, input, output, and interaction with other agents.}{Orchestrator nhận hồ sơ hợp lệ, giao việc và tổng hợp kết quả. DiagnosisAgent chuyển đặc trưng cho mô hình và trả xác suất cùng mức nguy cơ. MemoryAgent dùng mã hồ sơ để đọc lịch sử và lưu lần đánh giá mới. AdvisorAgent nhận kết quả dự báo và luật để gọi RetrievalAgent tìm đoạn có nguồn, RecommendationAgent lập khuyến nghị từ bằng chứng và ExplanationAgent diễn giải kết quả. SafetyGuard và QPolicy là các thành phần kiểm soát, hỗ trợ chọn hành động.}
 
 \section{Luồng một lượt đánh giá}
 \capnhat{API nhận \code{patient_id} tùy chọn (tự sinh mã khi để trống), trả \code{assessment_id}, \code{memory_saved} và \code{memory_context}. Bộ nhớ lọc metadata trong ChromaDB, trả tổng số lần đánh giá trước, năm bản ghi gần nhất và thay đổi so với lần gần nhất. Tab ``Lịch sử'' hiển thị kết quả; API \code{GET /v1/history} hỗ trợ lọc theo mã hồ sơ, còn audit ghi mã hồ sơ, mã lần đánh giá và trạng thái lưu. Bản ghi cũ thiếu mã hồ sơ được giữ nguyên; lỗi đọc hoặc lưu bộ nhớ được ghi trong \code{degraded}.}
@@ -398,6 +423,9 @@ Hình~\ref{fig:agent-sequence} mô tả các lời gọi hàm trong cùng tiến
 
 Có thể kiểm tra một lượt chạy qua \code{trace.steps} (thứ tự và thời gian), \code{trace.dialogue} (bất đồng và cách xử lý) và \code{evidence_trail} (đặc trưng gắn với bằng chứng). Với \code{POST /v1/chat}, API gọi trực tiếp \code{retriever.ask} trên câu hỏi. Luồng này dùng chung KB và bỏ qua bước dự đoán hồ sơ.
 
+\vandap{45}{Explain how your Deep Learning diabetes prediction model is integrated into the Multi-Agent System. Which agent invokes the prediction model? How is the prediction result communicated to other agents?}{Với nhánh lối sống, DiagnosisAgent gọi RiskModel để lấy dự đoán của tổ hợp có MLP. Bộ điều phối chuyển xác suất, mức nguy cơ và đặc trưng liên quan dưới dạng dữ liệu có cấu trúc cho bước tư vấn. Nhờ vậy các bước sau dùng cùng kết quả và có thể đối chiếu với luật an toàn.}
+
+\vandap{48}{Describe the complete execution flow of your Multi-Agent System when a user asks a question about diabetes. Explain the roles of the coordinator agent, prediction agent, knowledge retrieval agent, and response agent, if these components are present in your implementation.}{Ví dụ, khi người dùng hỏi về béo phì, /v1/chat gọi trực tiếp RetrievalAgent.ask. Bộ truy xuất nhận diện high\_\allowbreak{}bmi, tìm đoạn gần nghĩa, xếp hạng theo liên kết đồ thị rồi \capnhat{viết câu trả lời bằng Gemini từ các đoạn đó (không có khóa thì ghép câu trích)} với nguồn. Luồng này bỏ qua Orchestrator và DiagnosisAgent. Khi người dùng gửi hồ sơ qua /v1/predict, Orchestrator mới gọi dự báo, phối hợp AdvisorAgent để lấy bằng chứng và diễn giải, kiểm tra luật rồi trả kết quả.}
 
 \section{Công nghệ và lưu trữ}
 \begin{table}[H]
@@ -419,9 +447,10 @@ Triển khai & Docker Compose; Terraform cho AWS App Runner & CI GitHub Actions:
 \end{tabularx}
 \end{table}
 
+\vandap{40}{Explain how you developed and deployed your diabetes prediction application. Describe the interaction between the user interface, backend, trained model, and prediction service.}{Sau khi huấn luyện, lưu mô hình, các bước biến đổi đầu vào và ngưỡng cùng phiên bản. Khi chạy cục bộ, giao diện Next.js gửi hồ sơ đến POST /v1/predict. FastAPI kiểm tra trường dữ liệu, chọn nhánh và gọi mô hình qua DiagnosisAgent. Dịch vụ trả xác suất, mức nguy cơ, bằng chứng và vết xử lý để giao diện hiển thị. Có thể kiểm tra phản hồi API và giao diện bằng cùng hồ sơ. Báo cáo chưa xác nhận một địa chỉ công khai đang hoạt động.}
+
 % ================= CHƯƠNG 4 =================
 \chapter{CÁC THÀNH PHẦN CỦA HỆ THỐNG}
-
 
 \section{Mô hình dự đoán \texorpdfstring{$\Rightarrow$}{→} Agent}
 \subsection{Dữ liệu và bài toán}
@@ -508,6 +537,38 @@ Vì holdout quá nhỏ, thước đo đáng tin hơn là \choduyet{kiểm chứn
 Mức Thấp vẫn có 1.414/32.125 hồ sơ nhãn dương (4,4\%); Trung bình và Cao lần lượt có 24,9\% và 48,7\% nhãn dương. Đây là tỉ lệ trong tập dữ liệu, không phải xác nhận tình trạng bệnh của một người.
 \nbcell{bands}{vẽ Hình~\ref{fig:bands} và ghi Bảng~\ref{tab:bands}}
 
+\subsection{UCI Symptoms: so sánh mô hình và lựa chọn cho ứng dụng}
+\label{sec:uci-comparison}
+
+\textbf{Vòng chọn cấu hình.} Khi chỉ xét tuổi và 14 câu trả lời, 251 hồ sơ tạo thành 249 nhóm đầu vào khác nhau. Mỗi lần kiểm chứng chéo chia các nhóm thành 5 fold, để những hồ sơ có cùng đầu vào luôn nằm cùng phía. Với mỗi lần chia, nhóm ghép dự đoán ngoài fold của cả 251 hồ sơ rồi tính ROC-AUC. Điểm chọn cấu hình là trung bình của 5 lần chia (seed 0--4).
+
+Nhóm thử \choduyet{39 cấu hình học sâu}, gồm 31 cấu hình ban đầu và 8 cấu hình Residual MLP đơn điệu bổ sung. Mỗi cấu hình lấy trung bình đầu ra sigmoid của 6 mạng khởi tạo riêng. \choduyet{Residual MLP đạt ROC-AUC cao nhất vòng này, 0,9632}, tiếp theo là MLP 0,9625. MLP đơn điệu đạt 0,9245 và Residual MLP đơn điệu đạt 0,9226. Khi dùng 3 fold bên trong mỗi fold ngoài để chọn cấu hình, ROC-AUC của cả quy trình chọn mạng là 0,9556.
+
+\textbf{Kiến trúc.} Residual MLP dẫn đầu nhận 15 đầu vào. Sau lớp 32 nơ-ron, mạng cộng đầu vào của khối với đầu ra của hai phép biến đổi cùng chiều trước khi áp dụng ReLU. Lớp ẩn cuối có 16 nơ-ron. Nhóm dùng AdamW, tốc độ học 0,01, dropout đầu vào 0,10 và lớp ẩn 0,15 trong 110 epoch. Biến thể đơn điệu được chọn dùng tanh, giữ trọng số không âm sau mỗi bước cập nhật và huấn luyện 140 epoch.
+
+\textbf{Vòng đối chiếu.} Nhóm cố định cấu hình tốt nhất của từng họ mạng, sau đó đánh giá lại cùng Random Forest (150 cây) và HistGradientBoosting đơn điệu trên 10 cách chia khác (seed 5--14). Hai mô hình cây dùng hiệu chuẩn sigmoid 3 fold. Các mạng dùng đầu ra trung bình chưa hiệu chuẩn. Ngưỡng phân loại là 0,5. Tất cả các lần chia dùng lại cùng 251 hồ sơ.
+
+\begin{table}[H]
+\centering\small
+\caption{Sáu mô hình trên UCI, trung bình 10 lần kiểm chứng chéo theo nhóm}\label{tab:uci-models}
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab_uci_models.tex}
+\end{table}
+
+Trong Bảng~\ref{tab:uci-models}, MLP nhỉnh hơn Residual MLP khoảng 0,0005 AUC. Khoảng cách này nhỏ so với dao động giữa các lần chia. Random Forest nhận ra nhiều ca dương nhất. AUC 0,9196 của HistGradientBoosting và AUC 0,917 ở phần trước đến từ hai nhóm seed khác nhau.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{images/fig_uci_compare.png}
+\caption{ROC-AUC và recall trên UCI. Điểm biểu thị trung bình, thanh ngang biểu thị một độ lệch chuẩn. Màu tím chỉ mạng nơ-ron, màu xanh lục chỉ mô hình cây.}\label{fig:uci-compare}
+\end{figure}
+
+\textbf{Điều kiện áp dụng.} Với các mạng huấn luyện lại trên toàn bộ UCI, cả MLP và Residual MLP thông thường đều có trường hợp điểm giảm khi thêm triệu chứng. Nhóm kiểm tra riêng Residual MLP đơn điệu huấn luyện trên 150 hồ sơ theo cách chia của ứng dụng. Khi duyệt mọi tổ hợp 14 triệu chứng ở từng tuổi nguyên từ 16 đến 90, điểm không giảm khi tăng tuổi hay thêm triệu chứng (sai số $10^{-6}$).
+
+Tuy đạt AUC cao hơn HistGradientBoosting ở vòng đối chiếu, Residual MLP đơn điệu có recall thấp hơn, \choduyet{86,59\% so với 88,96\%}. Trên 50 hồ sơ kiểm tra đã dùng trước đây, mạng nhận ra 31/41 ca dương (75,61\%), dưới ngưỡng yêu cầu 80\%. HistGradientBoosting nhận ra 34/41 ca. Vì vậy, \choduyet{ứng dụng tiếp tục dùng HistGradientBoosting đơn điệu}. Các kết quả chỉ phản ánh đánh giá nội bộ.
+
+\nbcell{uci}{đọc điểm UCI, vẽ Hình~\ref{fig:uci-compare} và ghi Bảng~\ref{tab:uci-models}}
+
 \subsection{Hiệu chỉnh nhánh lối sống bằng NHANES}
 \label{sec:nhanes}
 Nhãn BRFSS là câu trả lời ``đã từng được chẩn đoán'', nên người mắc bệnh mà chưa biết bị ghi là âm tính. NHANES có xét nghiệm HbA1c, vì vậy nhãn ở đây là \choduyet{đã được chẩn đoán \emph{hoặc} HbA1c $\ge6{,}5\%$}; tiền ĐTĐ được tính là âm, khác với BRFSS. NHANES còn hỏi tiền sử gia đình, yếu tố mà BRFSS 2015 không có.
@@ -534,6 +595,8 @@ Xác suất trung bình (tỉ lệ bệnh thật 14,1\%) & 11,1\% & 13,7\%\\
 \end{tabular}
 \end{table}
 AUC tăng 0,014--0,028 (khoảng tin cậy 95\%), phần lớn nhờ câu hỏi tiền sử gia đình: \choduyet{khi câu này không được trả lời, AUC vẫn là 0,826}. Đổi lại, số người bị gắn cờ tăng và precision giảm. Nhóm dưới 40 tuổi vẫn bị bỏ sót nhiều. Đây là kiểm chứng ngoài bộ huấn luyện nhưng vẫn trên người Hoa Kỳ.
+
+\vandap{39}{Explain your diabetes prediction application. What dataset did you use? What are the input features, target variable, Deep Learning architecture, and prediction output?}{Nhánh lối sống dùng 253.680 hồ sơ BRFSS 2015 với 21 đặc trưng như nhóm tuổi, BMI, huyết áp và vận động. Nhãn Diabetes\_\allowbreak{}binary gộp tiền tiểu đường và tiểu đường vào lớp 1. MLP có hai lớp ẩn 64 và 32 nơ-ron, ReLU và dropout 0,2. Hệ thống kết hợp 75\% xác suất MLP với 25\% LightGBM rồi hiệu chỉnh theo NHANES và trả xác suất cùng mức nguy cơ. Trên UCI, Residual MLP dẫn đầu vòng chọn cấu hình. Ứng dụng dùng gradient boosting đơn điệu với tuổi và 14 câu trả lời vì biến thể Residual MLP đơn điệu chưa đạt ngưỡng recall trên tập kiểm tra. Hai nhánh được đánh giá riêng.}
 
 \subsection{Từ mô hình thành thành phần của hệ thống}
 Một con số xác suất chưa đủ để tư vấn. Quanh mô hình, \code{RiskModel} và \code{FeatureExplainer} bổ sung:
@@ -683,6 +746,8 @@ Bộ độc lập \code{data/eval/chat_heldout_questions.json} gồm 40 câu do 
 
 \textbf{Giới hạn.} Bộ câu hỏi nhỏ, do tác giả tự soạn và chưa có chuyên gia y khoa duyệt; ngưỡng và mức cộng điểm đồ thị được chọn trên chính 28 câu có nhãn và 58 câu cụ thể do người thêm tài liệu soạn, nên các số trên có thể hơi lạc quan. \code{tests/test_retriever.py} chỉ kiểm tra hành vi (không bằng chứng, bằng chứng hạn chế, thứ tự, chặn liều thuốc), không đo chất lượng. Ba dòng cuối của Bảng~\ref{tab:chateval} đo trên 65 câu không dùng để huấn luyện, nhưng câu ví dụ và câu kiểm tra do cùng một người soạn; kiểm định chéo trên 314 câu ví dụ cho tỉ lệ sót khoảng 3\% câu nguy hiểm và báo nhầm khoảng 6\% câu thường.
 
+\vandap{47}{Explain how RAG is integrated into your diabetes assistant. How does the system retrieve relevant information and generate a response based on its knowledge base? How do you reduce unsupported or hallucinated answers?}{Bộ truy xuất dùng bge-m3 để tìm trong 381 đoạn từ 39 nguồn và dùng liên kết Neo4j để xếp hạng. Chat kiểm tra ý định, loại nội dung hướng dẫn liều và các đoạn dưới ngưỡng 0,55, ghép câu từ ba đoạn đầu kèm trích dẫn hoặc từ chối nếu thiếu căn cứ. Trong luồng hồ sơ, bước sinh bằng mô hình ngôn ngữ là tùy chọn và có mẫu dự phòng. Để phát hiện ý thiếu căn cứ, cần đối chiếu từng nhận định với văn bản nguồn.}
+
 \section{Bộ luật và Reinforcement Learning}
 \subsection{Bộ luật an toàn và xử lý xung đột}
 Bộ luật (\code{tools/rules.py}) chạy hai pha: luật \emph{cơ sở} xét số đo, dự đoán và chất lượng dữ liệu; luật \emph{xung đột} xét sự bất đồng giữa các kết quả đó và bằng chứng. Mỗi luật có mã, tên, nhóm, mức ưu tiên (số lớn hơn quan trọng hơn), điều kiện, thông điệp, mức chuyển tuyến và căn cứ. Các ngưỡng là \emph{ngưỡng của dự án}, có đối chiếu với khuyến cáo ACC/AHA \cite{whelton2018}, \textbf{chưa được bác sĩ thẩm định}.
@@ -744,12 +809,12 @@ Orchestrator dựng trạng thái sau lượt xử lý đầu và hỏi policy t
 
 \textbf{Thang chỉ số và câu hỏi bổ sung.} API trả \code{measurement_scales} (BMI, huyết áp tâm thu) cùng vùng tham khảo có nguồn (\choduyet{Bộ Y tế}, AHA). Huyết áp chỉ có số tâm thu nên không kết luận ``bình thường''; BMI chỉ phân vùng người lớn từ 20 tuổi. Giao diện gom các mục chưa trả lời theo nhóm (tiền sử gia đình, tiền sử bệnh, thói quen) để người dùng trả lời trong một lượt, rồi gửi lại hồ sơ để đánh giá lại. Mục đã trả lời hoặc đã bấm ``Bỏ qua'' không bị hỏi lại.
 
-\capnhat{\textbf{Hỏi đáp tự do (\code{POST /v1/chat}).} \code{RetrievalAgent.ask} trả lời câu hỏi tiếng Việt bất kỳ từ KB, không dùng LLM}, theo bốn bước:
+\capnhat{\textbf{Hỏi đáp tự do (\code{POST /v1/chat}).} \code{RetrievalAgent.ask} trả lời câu hỏi tiếng Việt bất kỳ từ KB}, theo bốn bước:
 \begin{enumerate}[nosep]
 \item \textbf{Khôi phục dấu.} \choduyet{\code{AccentRestorer.restore} dùng từ và cặp từ trong KB để xử lý câu không dấu.} Hệ thống giữ cả câu gốc và cách hiểu đã khôi phục, sau đó nhúng câu đã khôi phục bằng bge-m3.
 \item \textbf{Phân loại ý định.} \code{tools/chat_triage.py} dùng \choduyet{hồi quy logistic trên vector câu hỏi, học từ 314 ví dụ} trong \code{data/chat_intents.json}. Hàm phân loại cũng đọc số đo đường huyết trong câu gốc. \choduyet{Câu hỏi về liều thuốc hoặc tình huống nguy hiểm nhận thông báo soạn sẵn.} Riêng trường hợp tự ngưng thuốc, hệ thống tiếp tục tìm bằng chứng để bổ sung dưới lời cảnh báo.
 \item \textbf{Xếp hạng.} Hệ thống \choduyet{so khớp cả đoạn và từng cặp câu}, giữ điểm cosine cao nhất rồi loại đoạn dưới 0,55 hoặc có hướng dẫn liều. Điểm cộng lần lượt là 0,05 cho từ hiếm trùng khớp, 0,03 cho liên kết đồ thị và 0,03 cho tài liệu tiếng Việt. \choduyet{Với nguồn tiếng Anh, bộ tìm kiếm dùng thêm \code{text_vi} và \code{section_vi}.} Giao diện trích nguyên văn và ghi rõ ngôn ngữ nguồn.
-\item \textbf{Trả lời}: ghép các câu gần câu hỏi nhất của 3 đoạn đầu (khoảng 320 ký tự mỗi đoạn), mỗi ý gắn trích dẫn \code{[n]}, kèm danh sách nguồn (mặc định 5, tối đa 10) và vết truy xuất (\code{trace}).
+\item \textbf{Trả lời}: \capnhat{khi có \code{GEMINI_API_KEY}, Gemini viết câu trả lời chỉ từ các đoạn đã xếp hạng (\code{agents/chat_answer.py}). Câu trả lời chỉ được hiển thị khi mỗi dòng có trích dẫn hợp lệ, mọi con số có trong đoạn được dẫn hoặc trong câu hỏi và không có hướng dẫn liều; mỗi lần gọi thử mất khoảng 1--4 giây. Bộ kiểm tra này không xác nhận ý nghĩa của câu viết lại. Khi thiếu khóa, gọi lỗi, không đạt kiểm tra hoặc câu hỏi có cảnh báo, hệ thống} ghép các câu gần câu hỏi nhất của 3 đoạn đầu (khoảng 320 ký tự mỗi đoạn), mỗi ý gắn trích dẫn \code{[n]}, kèm danh sách nguồn (mặc định 5, tối đa 10) và vết truy xuất (\code{trace}).
 \end{enumerate}
 \capnhat{Không có đoạn nào vượt ngưỡng thì hệ thống từ chối và gợi ý các chủ đề KB có}; tài liệu không nhắc đến điều được hỏi thì câu trả lời nói rõ như vậy\capnhat{; bằng chứng hạn chế thì nhắc người dùng hỏi bác sĩ. Hai endpoint \code{GET /v1/kb} và \code{GET /v1/kb/entities/<id>} trả đồ thị tri thức và các quan hệ của một thực thể kèm đoạn bằng chứng, phục vụ trang xem tri thức trên giao diện (Hình~\ref{fig:uikb}, \ref{fig:uichat}).}
 
@@ -803,9 +868,12 @@ healthcare-agent-system/
 |-- data/                corpus/, train/ (BRFSS, UCI, NHANES), eval/, chroma/
 |-- artifacts/           risk_model.joblib, symptom_model.joblib, metrics.json,
 |                        nhanes_adjustment.json, @@symptom_metrics.json,@@
+|                        uci_dl_comparison.json, uci_dl_resplits.json,
 |                        @@kb_diabet.cypher, support_policy.json@@
 |-- scripts/             download_training_data, train_diabetes_model,
 |                        calibrate_with_nhanes, train_symptom_model,
+|                        compare_symptom_dl, verify_symptom_dl,
+|                        check_symptom_candidate,
 |                        train_support_policy, @@collect_corpus@@, demo_step12,
 |                        @@evaluate_retrieval, export_kb_cypher@@
 |-- web/                 Next.js: app/, components/risk-console/, lib/
@@ -887,6 +955,9 @@ UNWIND r.evidence_ids AS eid
 MATCH (e:Evidence {id:eid})-[:FROM]->(s:Source)
 RETURN a.name, type(r), b.name, e.text, s.title, s.url;
 \end{lstlisting}
+
+\vandap{46}{Explain how the Knowledge Graph and Neo4j are used in your diabetes project. What entities and relationships have you implemented? Demonstrate an example of a Cypher query used by your system.}{Neo4j lưu các yếu tố nguy cơ, tình trạng, xét nghiệm, can thiệp, đoạn bằng chứng và nguồn. Trong truy vấn ngay trên, \code{MATCH} tìm cạnh \code{INCREASES_RISK_OF} đi từ \code{high_bmi}. Lệnh \code{UNWIND} tách các mã bằng chứng trên cạnh. Lệnh \code{MATCH} tiếp theo đi từ từng đoạn qua cạnh \code{FROM} đến tài liệu. Khi trình diễn, chọn dòng có đích \code{type2_diabetes}, đọc đoạn trích và mở URL trả về để đối chiếu.}
+
 Để làm mới kho tài liệu, \code{scripts/collect_corpus.py} đọc \code{data/corpus/sources.json}, trích nội dung web và PDF, kiểm tra liên kết bằng chứng rồi gọi \code{graph_db.load(kb)}. Hàm \code{KnowledgeGraph.load} trong \code{tools/neo4j_kb.py} dùng \code{UNWIND} và \code{MERGE} để ghi dữ liệu. \code{scripts/export_kb_cypher.py} thực hiện chiều ngược lại, xuất KB từ Neo4j thành tệp Cypher. Khởi động lại ứng dụng sau khi thay KB để dựng lại chỉ mục.
 
 \subsection{Chạy ứng dụng và kiểm thử}
@@ -897,6 +968,8 @@ Các lệnh tải dữ liệu và huấn luyện chỉ cần khi dựng lại m�
 .\.venv\Scripts\python.exe scripts/train_diabetes_model.py      # artifacts/
 .\.venv\Scripts\python.exe scripts/download_symptom_data.py
 .\.venv\Scripts\python.exe scripts/train_symptom_model.py
+# So sanh UCI va kiem tra don dieu (PyTorch)
+.\.venv\Scripts\python.exe scripts/train_symptom_model.py --compare-only
 .\.venv\Scripts\python.exe scripts/download_nhanes.py
 .\.venv\Scripts\python.exe scripts/calibrate_with_nhanes.py
 .\.venv\Scripts\python.exe scripts/train_support_policy.py      # policy Q-learning
@@ -905,10 +978,11 @@ Push-Location web; npm ci; npm run dev; Pop-Location
 @@.\.venv\Scripts\python.exe scripts/evaluate_retrieval.py --output logs/retrieval-eval.json@@
 .\.venv\Scripts\python.exe -m pytest @@tests@@ -q                    # kiem thu
 \end{lstlisting}
+Chế độ \code{--compare-only} ghi điểm của 39 cấu hình vào \code{uci_dl_comparison.json}. Tệp \code{uci_dl_resplits.json} lưu bảng so sánh sáu mô hình, kết quả kiểm tra tính đơn điệu (\code{monotonicity_checks}) và kết quả đánh giá ứng viên trên cách chia của ứng dụng (\code{candidate_check}). Trọng số thử nghiệm chỉ tồn tại trong bộ nhớ khi chạy. Tệp \code{symptom_model.joblib} của ứng dụng được giữ nguyên.
+
 Khi khởi động, \code{/health} trả trạng thái \code{starting}. Khi dịch vụ sẵn sàng và Neo4j phản hồi, trạng thái chuyển thành \code{ok}.
 
 Biến môi trường chính: \code{NEO4J_PASSWORD} (\khacpdf{bắt buộc} để khởi tạo bộ truy xuất), \code{GEMINI_API_KEY} (tùy chọn, bật LLM), \code{LLM_MODEL} (đổi mô hình), \code{REQUIRE_API_TOKEN} và \code{API_TOKEN} (xác thực Bearer).
-
 
 \section{Demo: giao diện web}
 Giao diện Next.js hướng dẫn người dùng qua số đo cơ thể, hai nhóm triệu chứng, tiền sử (gồm \choduyet{tiền sử tiểu đường của bố, mẹ, anh chị em ruột}), thói quen và cảm nhận sức khỏe. \choduyet{Biểu mẫu kiểm tra số đo và BMI trước khi cho chuyển bước. Khi nạp hồ sơ cũ, hệ thống giữ các số đo vừa nhập.} Người dùng chọn đánh giá có triệu chứng hoặc chỉ dùng hồ sơ lối sống. Các mục chưa rõ được giữ nguyên; nhánh triệu chứng chỉ gửi được khi có đủ 14 câu trả lời Có/Không; \choduyet{người không có triệu chứng nào được chuyển sang hồ sơ lối sống}. Lịch sử giữ cả nhánh và câu trả lời để cập nhật lần sau. \choduyet{Sau khi người dùng bổ sung câu trả lời, giao diện tính lại ngay tại chỗ và ghi con số của lượt trước cạnh kết quả mới.}
@@ -956,6 +1030,8 @@ Các vai trò được thể hiện bằng nhân vật: Bé Tiếp tiếp nhận
 \caption{Hỏi đáp tự do có trích dẫn (\texttt{/v1/chat}), câu hỏi ``Béo phì ảnh hưởng đến nguy cơ tiểu đường thế nào?''}\label{fig:uichat}
 \end{figure}
 
+\vandap{41}{Compare your diabetes prediction application with your stock price prediction and house price prediction applications. Explain the differences in input data, prediction objectives, model outputs, and evaluation metrics.}{Ứng dụng tiểu đường nhận đặc trưng sức khỏe, dự đoán xác suất nhãn dương và phân mức theo ngưỡng. Các chỉ số là AUC, precision và recall. Trong tiểu luận tổng hợp (mục 4.23), ứng dụng FPT dùng 30 giá đóng cửa theo thứ tự để dự báo giá phiên kế tiếp, đo MAE và RMSE so với dự báo giữ nguyên giá cuối. Mô hình California Housing (mục 2.34 của tiểu luận) dùng vị trí, thu nhập và đặc trưng khu vực để dự đoán giá nhà trung vị bằng USD, đánh giá bằng MAE, RMSE và R\textsuperscript{2}. Hai ứng dụng sau cùng làm hồi quy nhưng chỉ chuỗi giá cần bảo toàn thứ tự phiên.}
+
 \section{Ví dụ ba lượt đánh giá}
 Ba hồ sơ dưới đây được chạy thật qua \code{POST /v1/predict} (\capnhat{trong phép đo, không LLM, KB đọc từ Neo4j}). Cột cuối cho thấy hành vi của hệ thống, không phải đánh giá lâm sàng.
 
@@ -981,6 +1057,9 @@ Tổng thời gian & \choduyet{76,9 ms} & \choduyet{70,2 ms} & \choduyet{75,9 ms
 
 Hồ sơ C minh họa nguyên tắc quan trọng nhất: mô hình chỉ thấy các yếu tố lối sống và cho xác suất 11,8\% (Thấp, dưới mốc 12,3\%), nhưng huyết áp 185 mmHg kích hoạt luật khẩn cấp \capnhat{\code{BP-180}}, luật xung đột \code{CF-PRED-LOW-MEASURED-HIGH} nâng \code{effective_risk} lên Cao. \capnhat{Policy chọn \code{recommend_routine} theo trạng thái nó quan sát (nguy cơ Thấp, bằng chứng đủ), nhưng luật ghi đè thành \code{escalate_to_clinician} (\code{overridden_by_rules = true}).} Lượt chạy này \capnhat{sinh bốn thông điệp} trong \code{trace.dialogue}: \code{SafetyGuard} $\rightarrow$ \code{RiskModel}, \code{challenge} (``mô hình dự đoán nguy cơ thấp nhưng số đo nằm trong khoảng nguy hiểm; ưu tiên số đo thực tế hơn dự đoán''); \code{RiskModel} $\rightarrow$ \code{SafetyGuard}, \code{accept} (chấp nhận nâng nguy cơ hiệu lực lên Cao)\capnhat{; \code{SafetyGuard} $\rightarrow$ \code{QPolicy}, \code{challenge} (luật yêu cầu mức chuyển tuyến cao hơn bước policy đã chọn); \code{QPolicy} $\rightarrow$ \code{SafetyGuard}, \code{accept}}. Hồ sơ A và B không có bất đồng nên \code{dialogue} rỗng. Với hồ sơ A, ba đoạn bằng chứng gồm cẩm nang của HCDC (kiểm soát huyết áp), bài của Vinmec về phòng tiến triển từ tiền ĐTĐ (giảm cân) và hướng dẫn năm 2020 của Bộ Y tế (đối tượng cần xét nghiệm), cả ba được đồ thị gắn với yếu tố nguy cơ của bệnh nhân (\code{graph+semantic}). Thời gian chủ yếu nằm ở giải thích độ nhạy (\choduyet{28--37 ms}) và truy xuất (\choduyet{15--25 ms}); các bước còn lại dưới \choduyet{14 ms}.
 
+\vandap{42}{Demonstrate how a new input sample is processed by one of your deployed Deep Learning applications. Trace the process from user input to prediction output.}{Dùng hồ sơ B trong Bảng~\ref{tab:cases} để kiểm tra luồng dự báo thông thường. Trên giao diện, nhập nữ, 45 tuổi, cao 160 cm, nặng 55 kg, huyết áp tâm thu 118 mmHg rồi gửi hồ sơ. FastAPI kiểm tra dữ liệu. DiagnosisAgent gọi RiskModel để tạo 21 đặc trưng, chạy tổ hợp MLP và LightGBM rồi hiệu chỉnh xác suất. Trong lần đo đã lưu, mô hình trả 3,1\%, mức Thấp. Không có luật ghi đè. Có thể so giá trị trên màn hình với trường dự đoán trong phản hồi API.}
+
+\vandap{49}{Demonstrate your completed Multi-Agent System on your laptop. Choose one realistic user scenario and explain the processing steps, agent interactions, retrieved knowledge, and final response.}{Khởi động Neo4j, API và giao diện. Khi \code{/health} báo sẵn sàng, nhập hồ sơ C ở Bảng~\ref{tab:cases} để kiểm tra cách xử lý xung đột. Trong lần chạy đã lưu, DiagnosisAgent báo mức Thấp với xác suất 11,8\%. Bộ truy xuất trả ba đoạn. SafetyGuard áp dụng BP-180 do số đo 185 mmHg và ghi đè đề xuất theo dõi thường quy của policy. Giao diện hiển thị mức xử trí Cao và hướng xử trí khẩn cấp. Mở \code{trace.dialogue} để xem bất đồng và mở từng nguồn để kiểm tra bằng chứng.}
 
 \section{Kiểm thử}
 Bộ kiểm thử gồm \choduyet{431 kiểm thử} trong \choduyet{32} tệp, đều đạt với Neo4j thật và LLM tắt. Nhánh triệu chứng được kiểm tra ánh xạ đủ đặc trưng, chặn thiếu dữ liệu và tuổi ngoài phạm vi, không tự đổi ``Chưa rõ'' thành ``Không'', thêm triệu chứng không làm giảm điểm, giữ câu trả lời khi lưu/đọc hồ sơ, và giải thích được cột số nguyên có trung vị phân số. Lệnh chạy là \code{python -m pytest tests -q -p no:cacheprovider --cov=.}.
@@ -1016,9 +1095,8 @@ Luồng trình duyệt được kiểm tra ở \choduyet{sáu bề rộng từ 3
 \end{tabularx}
 \end{table}
 
-
 \section{Đánh giá}
-\textbf{Dự đoán.} Bảng~\ref{tab:screening-optimization} công bố riêng từng bộ dữ liệu. Nhánh lối sống đạt recall 80,0\% nhưng precision chỉ 30,39\% trên BRFSS; trên NHANES 2017--3/2020 sau hiệu chỉnh là 82,5\% và 32,1\% (Bảng~\ref{tab:nhanes}); nhánh triệu chứng đạt precision 89,6\%, recall 88,6\% theo kiểm chứng chéo lặp lại trên 251 hồ sơ. Điểm cao của nhánh triệu chứng không phải cải thiện trên BRFSS hoặc bằng chứng hiệu quả ngoài quần thể nghiên cứu.
+\textbf{Dự đoán.} Bảng~\ref{tab:screening-optimization} công bố riêng từng bộ dữ liệu. Nhánh lối sống đạt recall 80,0\% nhưng precision chỉ 30,39\% trên BRFSS; trên NHANES 2017--3/2020 sau hiệu chỉnh là 82,5\% và 32,1\% (Bảng~\ref{tab:nhanes}); nhánh triệu chứng đạt precision 89,6\%, recall 88,6\% theo kiểm chứng chéo lặp lại trên 251 hồ sơ. Mục~\ref{sec:uci-comparison} đối chiếu bốn họ mạng với hai mô hình cây trên cùng các fold. Điểm số giữa UCI và BRFSS không so sánh trực tiếp được.
 
 \textbf{Truy xuất.} Bảng~\ref{tab:rageval} cho hit@3 = 0,929 và MRR = \choduyet{0,774} trên 28 câu có nhãn; 58 câu cụ thể đạt 53/58 (Bảng~\ref{tab:chateval}); 26/40 câu độc lập có đoạn trả lời trực tiếp trong top 3. Hai cách chấm khác nhau, đều có quy mô nhỏ và chưa được chuyên gia y khoa duyệt.
 
@@ -1044,6 +1122,31 @@ RQ3: Phối hợp & Luật ghi đè dự đoán và policy khi xung đột; trac
 \end{tabularx}
 \end{table}
 
+\vandap{50}{How do you evaluate your Multi-Agent System? Discuss the evaluation of the Deep Learning model, knowledge retrieval quality, response accuracy, agent coordination, response time, and overall system reliability.}{Trên BRFSS, tổ hợp đạt AUC 0,82663, precision 30,39\% và recall 80,0\%. Truy xuất đạt MRR 0,774 trên 28 câu có nhãn và tìm được đoạn trả lời trực tiếp cho 26/40 câu độc lập trong ba kết quả đầu. Cần chấm thêm độ đúng của từng ý theo nguồn và kiểm tra vết xử lý khi các thành phần bất đồng. Sau khởi động, thời gian trung bình là 79,1 ms cho dự đoán và 21,7 ms cho chat trên máy đo. Bộ kiểm thử backend có 431 ca đạt. Biên bản Neo4j ngày 24/12/2026 ghi 16/16 ca tích hợp đạt. Mục 5.6 của báo cáo cũ ghi 26/26 kịch bản ngày 03/11/2026 với tùy chọn chạy web. Hai lần chạy khác phạm vi nên cần báo cáo riêng.}
+
+\subsection{Đối chiếu các kịch bản trình diễn}
+\capnhat{Mỗi kịch bản kiểm tra một quyết định khác nhau của hệ thống. Bảng~\ref{tab:vdcheck} phân biệt kết quả đã ghi nhận với điều kiện cần kiểm tra khi chạy lại trên máy khác.}
+\begin{table}[H]
+\centering
+\caption{Kịch bản, kết quả đã lưu và tiêu chí đối chiếu}\label{tab:vdcheck}
+\small
+\renewcommand{\arraystretch}{1.17}
+\begin{tabularx}{\linewidth}{@{}L{2.85cm}L{5.6cm}X@{}}
+\toprule
+\textbf{Kịch bản} & \textbf{Kết quả đã lưu} & \textbf{Cách đối chiếu khi chạy lại}\\
+\midrule
+Hồ sơ B & \capnhat{Xác suất 3,1\%, mức Thấp, không có luật ghi đè.} & \capnhat{Đối chiếu xác suất và mức hiển thị với phản hồi API trong cùng lượt.}\\
+\addlinespace
+Hồ sơ C & \capnhat{Dự đoán ban đầu ở mức Thấp. Luật BP-180 nâng mức xử trí lên Cao.} & \capnhat{Xem riêng kết quả mô hình, luật kích hoạt và bước cuối trong \code{trace.dialogue}.}\\
+\addlinespace
+Hỏi về béo phì & \capnhat{Mục 5.4 ghi lại câu trả lời có trích dẫn từ luồng hỏi đáp.} & \capnhat{Mở tài liệu gốc, kiểm tra từng ý và xác nhận hệ thống không tự suy ra nguy cơ cá nhân.}\\
+\addlinespace
+Đọc lại hồ sơ & \capnhat{Khi kiểm tra trên trình duyệt, hồ sơ giữ đúng nhánh và câu trả lời.} & \capnhat{So sánh dữ liệu trước và sau khi đọc lại. Kiểm tra riêng khả năng khôi phục sau khi dịch vụ khởi động lại.}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\capnhat{Các số liệu ở hai hồ sơ đầu thuộc lần chạy trong Bảng~\ref{tab:cases}. Khi thay mô hình, bộ ngưỡng hoặc dữ liệu mặc định, cần ghi phiên bản và kết quả mới trước khi so sánh.}
+
 \section{Hạn chế và hướng phát triển}
 \begin{itemize}[nosep]
 \item \textbf{Mô hình}: BRFSS là dữ liệu tự khai của Hoa Kỳ, nhãn gộp tiền ĐTĐ với ĐTĐ và precision của nhánh lối sống thấp; \choduyet{bước hiệu chỉnh NHANES cũng dựa trên người Hoa Kỳ và vẫn bỏ sót khoảng 60\% ca dưới 40 tuổi}. UCI chỉ có 251 hồ sơ khác nhau từ một bệnh viện Bangladesh, giàu ca dương và thiếu xác nhận ngoài. Các ngưỡng chưa được thẩm định lâm sàng; \code{HighBP} suy từ một số đo là xấp xỉ.
@@ -1055,11 +1158,13 @@ RQ3: Phối hợp & Luật ghi đè dự đoán và policy khi xung đột; trac
 \item \textbf{Chưa có thử nghiệm với người dùng thật.} Mọi kết quả chỉ nhằm mục đích học tập, không thay thế tư vấn y khoa.
 \end{itemize}
 
+\vandap{51}{Discuss the limitations and potential risks of your diabetes Multi-Agent System. How would you improve the architecture, agent coordination, knowledge quality, security, and deployment in a future version?}{Dữ liệu tự khai, thiếu kiểm chứng trên người Việt, nguồn tri thức chưa được chuyên gia thẩm định và phản hồi mô phỏng làm tăng nguy cơ dự đoán sai hoặc trả lời thiếu căn cứ. Cần kiểm chứng ngoài, mời chuyên gia duyệt nguồn và giữ cơ chế chuyển cho người có chuyên môn khi cần. Về kiến trúc, chuẩn hóa dữ liệu trao đổi, kiểm thử xung đột, giới hạn vòng gọi và ghi vết. Khi triển khai, cần phân quyền, bảo vệ hồ sơ, giám sát độ trễ và chuẩn bị cách quay về phiên bản ổn định.}
+
 % ================= KẾT LUẬN =================
 
 \chapter*{KẾT LUẬN}
 \addcontentsline{toc}{chapter}{KẾT LUẬN}
-Dự án hiện thực hóa hệ đa agent hỗ trợ sàng lọc nguy cơ tiểu đường với hai nhánh dữ liệu độc lập, cùng dùng KB Neo4j, bộ luật và trace để kiểm tra chéo kết quả. Nhánh lối sống dùng MLP--LightGBM, đạt AUC 0,82663 và recall 80,0\% trên BRFSS nhưng precision còn 30,39\%; sau hiệu chỉnh theo xét nghiệm HbA1c và tiền sử gia đình, AUC trên NHANES 2017--3/2020 tăng từ 0,826 lên 0,847 và recall từ 73,6\% lên 82,5\%. Nhánh triệu chứng dùng gradient boosting đơn điệu ở ngưỡng 0,5, đạt AUC 0,917, precision 89,6\% và recall 88,6\% theo kiểm chứng chéo trên 251 hồ sơ UCI; đây là bộ dữ liệu nhỏ của một bệnh viện, không phải xác nhận ngoài.
+Dự án hiện thực hóa hệ đa agent hỗ trợ sàng lọc nguy cơ tiểu đường với hai nhánh dữ liệu độc lập, cùng dùng KB Neo4j, bộ luật và trace để kiểm tra chéo kết quả. Nhánh lối sống dùng MLP--LightGBM, đạt AUC 0,82663 và recall 80,0\% trên BRFSS nhưng precision còn 30,39\%; sau hiệu chỉnh theo xét nghiệm HbA1c và tiền sử gia đình, AUC trên NHANES 2017--3/2020 tăng từ 0,826 lên 0,847 và recall từ 73,6\% lên 82,5\%. Nhánh triệu chứng dùng gradient boosting đơn điệu ở ngưỡng 0,5, đạt AUC 0,917, precision 89,6\% và recall 88,6\% theo kiểm chứng chéo trên 251 hồ sơ UCI; đây là bộ dữ liệu nhỏ của một bệnh viện. Residual MLP dẫn đầu vòng chọn cấu hình DL. Trên 10 lần chia lại, MLP và Residual MLP lần lượt đạt AUC 0,9617 và 0,9612. Bản Residual MLP đơn điệu đạt recall 75,61\% trên tập kiểm tra cũ nên chưa được đưa vào ứng dụng.
 
 Tri thức có nguồn được tổ chức thành \choduyet{23 thực thể, 43 quan hệ nghiệp vụ và 381 đoạn bằng chứng từ 39 nguồn}; truy xuất đạt hit@3 0,929 trên 28 câu có nhãn và 53/58 trên câu hỏi cụ thể. Tám luật an toàn được ưu tiên hơn mô hình và policy Q-learning; khi bất đồng, thông điệp và cách giải quyết được ghi trong trace. Hệ thống đạt \choduyet{431} kiểm thử tự động và kiểm tra luồng desktop/mobile. Giá trị của kiến trúc nằm ở việc tách trách nhiệm, truy vết và cô lập lỗi, trong khi khả năng tự chủ của agent vẫn hữu hạn.
 

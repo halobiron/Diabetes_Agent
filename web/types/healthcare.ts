@@ -274,6 +274,8 @@ export type ChatTrace = {
   best_score?: number;
   passages_above_floor?: number;
   graph_linked?: number;
+  /** Tên mô hình LLM đã viết câu trả lời, hoặc "extractive" khi ghép câu trích. */
+  generation?: string;
 };
 
 export type ChatReply = {

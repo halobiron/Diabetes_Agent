@@ -3,6 +3,8 @@ import re
 
 import numpy as np
 
+from agents.chat_answer import write_answer
+from agents.llm_client import llm_client
 from tools.accents import EVERYDAY_WORDS, WORD, AccentRestorer
 from tools.chat_triage import REPLIES, ChatTriage
 from tools.measures import has_factor, measures_for
@@ -57,6 +59,7 @@ CAVEAT = re.compile(r"(?:tuy nhiên|tuy vậy|nhưng|however|but)(?!\w)", re.IGN
 ANSWER_LANGUAGE = "vi"
 LANGUAGE_NAMES = {"vi": "tiếng Việt", "en": "tiếng Anh"}
 ANSWER_OPENING = "Theo các tài liệu y khoa trong cơ sở tri thức:"
+AI_NOTE = "(AI tóm tắt từ các đoạn trích dẫn bên dưới; hãy mở nguồn để đối chiếu.)"
 NOT_IN_DOCUMENTS = "Tài liệu hiện có không nhắc đến đúng điều bạn hỏi. Dưới đây chỉ là thông tin gần nhất tìm được:"
 NO_ANSWER = (
     "Tôi không tìm thấy nội dung phù hợp trong cơ sở tri thức về đái tháo đường để trả lời "
@@ -214,6 +217,7 @@ class RetrievalAgent:
         `triage` is replaced only in tests, whose embeddings carry no meaning.
         """
         self.embedding_model = embedding_model
+        self.client, self.model_name = llm_client()
         self.triage = triage or ChatTriage(embedding_model)
         self.min_relevance = min_relevance
         self.ask_min_relevance = min_relevance if ask_min_relevance is None else ask_min_relevance
@@ -370,8 +374,10 @@ class RetrievalAgent:
         (whole or best pair of sentences), drop those below the relevance floor, then boost
         passages that share a rare word with the question, that the graph links to risk factors
         named in it (risk links and intervention / test links) or that are in Vietnamese. The
-        answer is stitched from the question-closest sentences of the top passages (no LLM), each
-        cited; it says so when the documents do not cover what was asked.
+        LLM writes the answer from the retrieved passages (`agents/chat_answer.py`); without a key,
+        after a failed call or a rejected text, and next to a fixed warning, the answer is stitched
+        from the question-closest sentences of the top passages. Each statement is cited, and the
+        answer says so when the documents do not cover what was asked.
         """
         asked = " ".join(str(question).split())
         question = self.accents.restore(asked)
@@ -436,6 +442,17 @@ class RetrievalAgent:
         if not citations:
             return without_passages
         off_topic = self._not_in_documents(question, question_vector)
+        written = None
+        trace["generation"] = "extractive"
+        if self.client is not None and not danger and not off_topic:
+            try:
+                written = write_answer(
+                    self.client, self.model_name, question, citations, is_dosing_text
+                )
+                off_topic = written is None
+                trace["generation"] = self.model_name
+            except Exception as exc:
+                logger.warning("Chat answer not written by the LLM: %s", exc)
         status = "limited" if off_topic else evidence_status(citations)
         shown = citations[:ANSWER_PASSAGES]
         lines = [f"{REPLIES[danger]}\n"] if danger else []
@@ -443,12 +460,15 @@ class RetrievalAgent:
             lines.append(
                 f"Câu hỏi được hiểu là: “{question}”. Nếu chưa đúng, bạn hãy gõ lại có dấu.\n"
             )
-        lines.append(NOT_IN_DOCUMENTS if off_topic else ANSWER_OPENING)
-        for number, item in enumerate(shown, start=1):
-            text = focused_excerpt(
-                item["text"], question_vector, self._sentence_embedder(item["evidence_id"])
-            )
-            lines.append(f"- {source_language_note(item)}{text} [{number}]")
+        if written:
+            lines += [written, f"\n{AI_NOTE}"]
+        else:
+            lines.append(NOT_IN_DOCUMENTS if off_topic else ANSWER_OPENING)
+            for number, item in enumerate(shown, start=1):
+                text = focused_excerpt(
+                    item["text"], question_vector, self._sentence_embedder(item["evidence_id"])
+                )
+                lines.append(f"- {source_language_note(item)}{text} [{number}]")
         if status == "limited":
             lines.append("(Bằng chứng tìm được còn hạn chế; hãy hỏi bác sĩ để được tư vấn thêm.)")
         answer = chr(10).join(lines)

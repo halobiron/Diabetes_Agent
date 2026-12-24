@@ -77,8 +77,23 @@ def cross_validate(X, y, groups):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "artifacts")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output", type=Path, default=ROOT / "artifacts")
+    mode.add_argument(
+        "--compare-only",
+        action="store_true",
+        help="Compare four neural families with two tree models, then check the monotonic "
+        "residual candidate. Requires PyTorch. Leaves the serving model unchanged.",
+    )
     args = parser.parse_args()
+
+    if args.compare_only:
+        # The default training path and application do not require PyTorch.
+        from scripts import compare_symptom_dl, verify_symptom_dl
+
+        compare_symptom_dl.main()
+        verify_symptom_dl.main()
+        return 0
 
     path = ROOT / "data/train/symptoms/diabetes_data_upload.csv"
     X, y, raw_count = load_symptom_data(path)

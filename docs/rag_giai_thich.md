@@ -44,7 +44,8 @@ giữa cả đoạn và cặp câu khớp nhất trong đoạn
   ▼
 5. xếp theo điểm cuối, lấy tối đa 5 đoạn
   ▼
-6. ghép câu trả lời từ 3 đoạn đầu, đánh số [1] [2] [3] kèm nguồn:
+6. viết câu trả lời, đánh số [n] kèm nguồn. Có GEMINI_API_KEY thì LLM viết từ
+   các đoạn ở bước 5 (mục 2.1). Nếu không, ghép từ 3 đoạn đầu:
    mỗi đoạn chỉ trích các câu gần câu hỏi nhất (khoảng 320 ký tự),
    phần bị lược đánh dấu "…"; câu "Tuy nhiên…" luôn đi kèm câu nó giới hạn.
    Câu hỏi nằm trong bài viết không được trích. Nếu KB không hề nhắc đến điều được hỏi,
@@ -56,6 +57,15 @@ Lý do và số đo của từng bước: [đánh giá truy xuất, mục 3 và 
 **Vì sao chỉ cộng 0.03 (luồng bệnh nhân vẫn cộng 0.15).** Điểm cosine của các đoạn đúng chủ đề nằm sát nhau (10 đoạn đầu của câu "Béo phì ảnh hưởng đến nguy cơ tiểu đường thế nào?" chỉ cách nhau khoảng 0.05). Với mức cộng 0.15, mọi đoạn có liên kết đồ thị đều vượt lên trên đoạn khớp nghĩa nhất.
 
 Nếu không có đoạn nào đạt ngưỡng, hệ thống từ chối trả lời thay vì bịa. Các ngưỡng là điểm cosine của bge-m3 và chỉ có nghĩa với model này: chat dùng **0.55**, luồng bệnh nhân dùng 0.5. Ở 0.55, 7/8 câu ngoài phạm vi bị từ chối (câu về cúm mùa lọt qua từ khi KB có bài về vắc xin, được đánh dấu bằng chứng hạn chế).
+
+### 2.1. Sinh câu trả lời bằng LLM
+
+`agents/chat_answer.py` gửi câu hỏi và các đoạn đã chọn cho Gemini. Câu trả lời chỉ được hiện khi:
+- mỗi dòng trích dẫn ít nhất một đoạn có thật;
+- mọi con số trên dòng có trong đoạn được dẫn hoặc trong câu hỏi;
+- không có hướng dẫn liều thuốc.
+
+Không đạt, lỗi gọi dịch vụ hoặc thiếu khóa thì dùng câu trả lời ghép câu trích. LLM trả lời rằng các đoạn không đáp được câu hỏi thì câu trả lời nói rõ như vậy. LLM không được gọi khi câu hỏi thuộc nhóm nguy hiểm, liều thuốc, tự ngưng thuốc, hoặc tài liệu không nhắc đến điều được hỏi. Trường `trace.generation` cho biết câu trả lời do mô hình nào viết (`extractive` là ghép câu trích). Câu hỏi được gửi tới dịch vụ Gemini.
 
 ## 3. Ví dụ đã chạy thật
 
@@ -73,7 +83,7 @@ Nếu không có đoạn nào đạt ngưỡng, hệ thống từ chối trả l
 
 ## 5. Giới hạn cần nói thật khi bảo vệ
 
-- Câu trả lời ghép từ các câu trích, không do LLM viết lại. Việc chọn câu theo câu hỏi giúp bớt phần lạc đề nhưng vẫn có thể còn câu chung chung.
+- Câu trả lời do LLM viết có thể diễn đạt lệch ý đoạn nguồn (bộ kiểm tra chỉ soát trích dẫn, con số, liều thuốc), kể cả khi dịch ý từ nguồn tiếng Anh. Câu trả lời ghép câu trích (khi không có LLM) giữ nguyên văn nhưng rời rạc hơn. Chưa có đánh giá độ trung thành trên tập lớn.
 - Hệ thống không phân biệt câu hỏi "ảnh hưởng thế nào" với câu hỏi "nên làm gì": nó dùng mọi liên kết đồ thị của yếu tố nguy cơ. Đã thử nhận ý định bằng từ khóa và bằng embedding, nhưng không cách nào cho câu trả lời tốt hơn (xem [đánh giá truy xuất, mục 4](danh_gia_truy_xuat_va_do_tre.md)). Vì vậy, với câu hỏi "nên làm gì", đôi khi một đoạn nói về nguy cơ chen vào top 3.
 - Yếu tố nguy cơ được nhận ra bằng alias trong KB, khớp nguyên từ. Trên bộ kiểm tra độc lập, alias nhận đúng 22/30 yếu tố; còn sót các cách nói như "cao máu", "70 ký", "150/95". Bổ sung alias là sửa dữ liệu KB, không phải sửa code.
 - Độ liên quan chỉ do embedding quyết định. Bộ câu hỏi đánh giá do nhóm tự soạn, chưa có bác sĩ duyệt.

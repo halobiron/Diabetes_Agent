@@ -128,7 +128,11 @@ function Answer({ reply }: { reply: ChatReply }) {
             {" "}{trace.graph_linked ?? 0} đoạn được cộng {trace.graph_boost} điểm.
           </li>
           <li>Đoạn tiếng Việt được cộng {trace.vietnamese_boost} điểm; nguồn tiếng Anh chỉ đứng trước khi khớp câu hỏi rõ hơn.</li>
-          <li>Xếp theo điểm cuối và ghép thành câu trả lời kèm trích dẫn.</li>
+          <li>
+            Xếp theo điểm cuối; {trace.generation && trace.generation !== "extractive"
+              ? <>mô hình <code>{trace.generation}</code> viết câu trả lời từ các đoạn này</>
+              : "ghép câu trích thành câu trả lời"}, kèm trích dẫn.
+          </li>
         </ol>
       </details> : null}
     </div>

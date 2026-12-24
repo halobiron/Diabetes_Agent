@@ -128,8 +128,8 @@ Lỗi thành phần tùy chọn có nội dung dự phòng và được công b�
 
 - Bắt buộc cấu hình `NEO4J_PASSWORD` và kết nối được Neo4j theo `NEO4J_URI`. Nạp `artifacts/kb_diabet.cypher` vào Neo4j trước khi chạy ứng dụng, đánh giá hoặc kiểm thử tích hợp. Biến môi trường phải được nạp từ `.env` trước khi chạy script; kiểm thử và notebook báo cáo tự nạp `.env` của dự án.
 - Bắt buộc có mô hình đã huấn luyện tại `MODEL_ARTIFACT_PATH` và `nhanes_adjustment.json` cùng thư mục. Thiếu một trong hai thì khởi tạo báo lỗi. Dữ liệu BRFSS nằm ở `data/train/`, câu hỏi đánh giá RAG ở `data/eval/`; tri thức đã xử lý nằm trong Neo4j.
-- Không có khóa LLM (`GEMINI_API_KEY`): vẫn chạy được dự đoán, KB/RAG, chat, luật, policy, memory và hai agent tạo văn bản bằng nội dung dự phòng.
+- Không có khóa LLM (`GEMINI_API_KEY`): vẫn chạy được dự đoán, KB/RAG, chat (ghép câu trích), luật, policy, memory và hai agent tạo văn bản bằng nội dung dự phòng.
 - Kết quả kiểm tra mô hình hiện tại: xem [model card](../artifacts/model_card.md).
 - RL dùng phản hồi mô phỏng; xem [môi trường và đánh giá policy](reinforcement_learning.md).
 - Cách chạy và bằng chứng kiểm tra: [kiểm thử và demo](kiem_thu_va_demo.md), [KB Neo4j](neo4j_kb.md), [giải thích RAG](rag_giai_thich.md).
-- Luồng bổ sung dữ liệu tương tác và thang chỉ số có nguồn: [hỏi bổ sung và thang đo](hoi_bo_sung_va_thang_do.md). API trả thêm `measurement_scales`; web gom các mục chưa trả lời để hỏi trong một lượt.
+- Luồng bổ sung dữ liệu tương tác và thang chỉ số có nguồn: [hỏi bổ sung và thang đo](hoi_bo_sung_va_thang_do.md). API trả thêm `measurement_scales`; web hỏi từng mục chưa trả lời rồi tính lại trong một lượt.
