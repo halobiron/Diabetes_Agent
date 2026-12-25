@@ -1,4 +1,5 @@
 import itertools
+import json
 from pathlib import Path
 
 import numpy as np
@@ -189,3 +190,14 @@ def test_sensitivity_explains_integer_inputs_with_fractional_training_medians(sy
     explanation = FeatureExplainer(symptom_model).explain(patient)
     assert len(explanation["features"]) == 15
     assert all(np.isfinite(f["impact"]) for f in explanation["features"])
+
+
+def test_exported_uci_models_reproduce_the_reported_comparison():
+    from scripts import verify_symptom_dl as compare
+
+    X, y, _ = load_symptom_data(compare.dl.DATA)
+    jobs = compare.fold_jobs(X, y)
+    results = json.loads((ROOT / "artifacts/uci_dl_resplits.json").read_text(encoding="utf-8"))
+    for name, reported in results["scores"].items():
+        scores = compare.score_exported(name, X, y, jobs)
+        np.testing.assert_allclose(scores["mean"], reported["mean"], atol=1e-3)

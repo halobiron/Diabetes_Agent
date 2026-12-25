@@ -67,8 +67,29 @@ The [search results](artifacts/uci_dl_comparison.json) include all configuration
 and nested cross-validation. The [comparison results](artifacts/uci_dl_resplits.json)
 include scores for six models, `monotonicity_checks` for the four neural
 ensembles fitted on 251 profiles and `candidate_check` for the model trained
-on 150 profiles. The experiment keeps weights in memory during evaluation.
-See [notebook section 2.2](report/training.ipynb) for the comparison.
+on 150 profiles. The fold models are exported to `artifacts/compared/uci/` first and
+scored from those files. See [notebook section 2.2](report/training.ipynb) for the comparison.
+
+### Training notebooks
+
+Every trained model in the comparisons comes from one of these notebooks. Each one exports
+its models, reloads the files and only then scores them, shown as charts
+(style in `notebooks/charts.py`).
+
+| Notebook | Exports to `artifacts/compared/` |
+|---|---|
+| [`train_brfss.ipynb`](notebooks/train_brfss.ipynb) | `brfss/`: five baselines, six LightGBM configurations, the selected blend, `scores.json` |
+| [`train_uci.ipynb`](notebooks/train_uci.ipynb) | `uci/`: 50 fold models for each of the six compared models, plus the constraint checks |
+| [`train_policy.ipynb`](notebooks/train_policy.ipynb) | `policy/`: the Q-learning policy |
+
+`brfss/random_forest.joblib` (84 MB) is not in Git; run `train_brfss.ipynb` once before the
+report notebook. The notebooks need PyTorch and the downloaded data, and leave the application models unchanged. Each
+notebook asserts that retraining reproduces the model the application uses.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r report/requirements-report.txt
+.\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks/train_brfss.ipynb
+```
 
 ## Architecture
 
@@ -137,8 +158,8 @@ both dependencies are available. Validation selects the model, blend weight and
 threshold before test scoring. If a blend wins, `joblib.dump()` saves the actual
 `ProbabilityEnsemble`, including both fitted members, in `risk_model.joblib`.
 `metrics.json` records every blend's weights and scores; the model card includes
-the selected blend. This is a new training search, not a reconstruction of the
-historical six-configuration LightGBM experiment behind the checked-in artifact.
+the selected blend. This is a new training search. The six-configuration LightGBM
+experiment behind the checked-in artifact is in `notebooks/train_brfss.ipynb`.
 The default acceptance targets remain recall >= 0.8 and precision >= 0.5. If no
 candidate meets both, training raises and leaves existing artifacts unchanged;
 these targets are configurable with `--minimum-recall` and `--minimum-precision`.
@@ -291,6 +312,7 @@ healthcare-agent-system/
 ├── artifacts/        # Local model, metrics.json, model_card.md
 ├── data/             # corpus/, train/, eval/, ChromaDB
 ├── models/           # RiskModel + local training pipeline
+├── notebooks/        # Train and export every compared model
 ├── web/              # Next.js production UI
 ├── infra/aws/        # Terraform (App Runner + ECR)
 ├── scripts/          # Download data, train, evaluate locally

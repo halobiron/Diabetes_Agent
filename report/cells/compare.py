@@ -1,7 +1,15 @@
+from models.training_pipeline import evaluate_model
 order = ["logistic_regression", "random_forest", "lightgbm", "hist_gradient_boosting", "mlp"]
 labels = {"logistic_regression": "Hồi quy\nlogistic", "random_forest": "Rừng\nngẫu nhiên", "lightgbm": "LightGBM",
           "hist_gradient_boosting": "HistGradient\nBoosting", "mlp": "MLP\n(PyTorch)"}
-M = metrics["metrics"]
+EXPORTED = ROOT / "artifacts" / "compared" / "brfss"
+trained = json.loads((EXPORTED / "scores.json").read_text(encoding="utf-8"))["models"]
+M = {}
+for m in order:
+    exported = joblib.load(EXPORTED / f"{m}.joblib")
+    limit = trained[m]["test"]["selected_threshold"]
+    M[m] = {"cv": trained[m]["cv"], "validation": evaluate_model(exported, X_val, y_val, limit),
+            "test": evaluate_model(exported, X_test, y_test, limit)}
 cv = [M[m]["cv"]["roc_auc_mean"] for m in order]
 cv_sd = [M[m]["cv"]["roc_auc_std"] for m in order]
 va = [M[m]["validation"]["roc_auc"] for m in order]

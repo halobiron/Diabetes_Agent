@@ -1,0 +1,11 @@
+{
+  "family_known": {
+    "intercept": -0.37806945630192246,
+    "logit": 0.9761084986453435,
+    "family_history": 1.086928663062356
+  },
+  "family_unknown": {
+    "intercept": 0.23416733305412044,
+    "logit": 1.0011514831639983
+  }
+}

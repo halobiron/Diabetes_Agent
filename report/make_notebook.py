@@ -27,15 +27,14 @@ def code(t, rid=None):
 md(
     """# Huấn luyện và đánh giá mô hình nguy cơ tiểu đường
 
-Notebook này **không huấn luyện lại** từ đầu (quy trình đầy đủ gồm CV, tuning, hiệu chuẩn nằm ở
-`models/training_pipeline.py` và `scripts/train_diabetes_model.py`). Notebook tải lại dữ liệu BRFSS 2015, tái tạo
-đúng cách chia 60/20/20 (`random_state=42`, phân tầng) rồi đánh giá artifact đã huấn luyện
-`artifacts/risk_model.joblib`. Mỗi hình nằm ngay sau cell sinh ra nó và được lưu vào `report/images/`;
+Các mô hình được huấn luyện và xuất trong ba notebook ở thư mục `notebooks/`: `train_brfss.ipynb`,
+`train_uci.ipynb` và `train_policy.ipynb`. Notebook này chỉ nạp các tệp đã xuất để so sánh, vẽ hình và ghi bảng.
+Dữ liệu BRFSS 2015 được chia lại đúng như khi huấn luyện: 60/20/20, `random_state=42`, phân tầng. Mỗi hình nằm ngay sau cell sinh ra nó và được lưu vào `report/images/`;
 mỗi bảng được ghi ra `report/tables/*.tex` để báo cáo LaTeX `\\input` trực tiếp."""
 )
 
 md(
-    """Các đồ thị BRFSS dùng artifact đang phục vụ tại `artifacts/risk_model.joblib`.
+    """Mục 2.1 dùng các mô hình trong `artifacts/compared/brfss/`. Các đồ thị BRFSS còn lại dùng artifact đang phục vụ tại `artifacts/risk_model.joblib`.
 Mục 2.2 so sánh riêng các mô hình UCI. Điểm của mô hình ứng dụng nằm trong
 `artifacts/symptom_metrics.json`. Không gộp hai nguồn dữ liệu khi so sánh."""
 )
@@ -86,12 +85,20 @@ fig.tight_layout(); fig.savefig(OUT / "fig_split.png"); plt.show()""",
     "split",
 )
 
-md("## 2.1. BRFSS · So sánh năm mô hình đơn (từ `metrics.json`)")
+md("## 2.1. BRFSS · So sánh năm mô hình đơn (từ các mô hình đã xuất)")
 code(
-    """order = ["logistic_regression", "random_forest", "lightgbm", "hist_gradient_boosting", "mlp"]
+    """from models.training_pipeline import evaluate_model
+order = ["logistic_regression", "random_forest", "lightgbm", "hist_gradient_boosting", "mlp"]
 labels = {"logistic_regression": "Hồi quy\\nlogistic", "random_forest": "Rừng\\nngẫu nhiên", "lightgbm": "LightGBM",
           "hist_gradient_boosting": "HistGradient\\nBoosting", "mlp": "MLP\\n(PyTorch)"}
-M = metrics["metrics"]
+EXPORTED = ROOT / "artifacts" / "compared" / "brfss"
+trained = json.loads((EXPORTED / "scores.json").read_text(encoding="utf-8"))["models"]
+M = {}
+for m in order:
+    exported = joblib.load(EXPORTED / f"{m}.joblib")
+    limit = trained[m]["test"]["selected_threshold"]
+    M[m] = {"cv": trained[m]["cv"], "validation": evaluate_model(exported, X_val, y_val, limit),
+            "test": evaluate_model(exported, X_test, y_test, limit)}
 cv = [M[m]["cv"]["roc_auc_mean"] for m in order]
 cv_sd = [M[m]["cv"]["roc_auc_std"] for m in order]
 va = [M[m]["validation"]["roc_auc"] for m in order]
@@ -130,7 +137,7 @@ Các hồ sơ giống nhau về tuổi và 14 câu trả lời luôn ở cùng f
 Kết quả CV lồng nhau dùng ba fold bên trong để chọn cấu hình trước khi chấm ở fold ngoài.
 
 **So sánh.** `scripts/verify_symptom_dl.py` dùng 10 lần chia 5 fold khác trên cùng dữ liệu
-cho cả sáu mô hình. Các thanh ngang biểu diễn một độ lệch chuẩn giữa các lần chia.
+cho cả sáu mô hình. Mỗi mô hình được xuất ra `artifacts/compared/uci/` rồi mới chấm điểm. Các thanh ngang biểu diễn một độ lệch chuẩn giữa các lần chia.
 Đây là kiểm tra độ ổn định nội bộ. Precision, recall và specificity dùng ngưỡng 0,5."""
 )
 code(

@@ -15,9 +15,12 @@ from scripts import compare_symptom_dl as dl
 from scripts.train_symptom_model import PRECISION_MIN, RECALL_MIN, THRESHOLD
 
 
-def fit_predictor(cfg, inputs, labels):
+def fit_predictor(cfg, inputs, labels, trained_on):
+    """Train, export, then predict with the exported file."""
     mask = torch.ones((1, len(inputs)), device=dl.DEVICE)
-    net = dl.fit_networks(cfg, inputs, labels, mask)
+    path = dl.EXPORTS / f"{cfg[0]}_{trained_on}.joblib"
+    dl.save_networks(path, cfg, dl.fit_networks(cfg, inputs, labels, mask))
+    _, net = dl.load_networks(path)
 
     @torch.no_grad()
     def predict(x):
@@ -61,7 +64,7 @@ def check_candidate(comparison, current, X, y, inputs, labels):
     groups = X.groupby(dl.SYMPTOM_FEATURES).ngroup().to_numpy()
     assert sorted(np.concatenate([train, val, test])) == list(range(len(y)))
     assert sum(len(set(groups[t])) for t in (train, val, test)) == len(set(groups))
-    predict = fit_predictor(cfg, inputs[train], labels[train])
+    predict = fit_predictor(cfg, inputs[train], labels[train], "app_split")
     scores = predict(inputs).cpu().numpy()
     checks = check(predict)
     blank = torch.zeros((75, 15))
@@ -108,7 +111,7 @@ def check_candidate(comparison, current, X, y, inputs, labels):
 
 
 def save_checked_comparison(comparison):
-    """Run both checks in memory before replacing the complete results file."""
+    """Run both checks before replacing the complete results file."""
     folder = dl.DEST.parent
     current = json.loads((folder / "symptom_metrics.json").read_text(encoding="utf-8"))
     if not (
@@ -123,7 +126,7 @@ def save_checked_comparison(comparison):
     checks = {}
     for cfg in comparison["chosen_configs"]:
         name = cfg[0]
-        result = check(fit_predictor(cfg, inputs, labels))
+        result = check(fit_predictor(cfg, inputs, labels, "all_rows"))
         if name.startswith("Mono") and (result["symptom_decreases"] or result["age_decreases"]):
             raise ValueError(f"Monotonicity check failed for {name}")
         checks[name] = result

@@ -8,6 +8,8 @@ scripts/
 tests/
 data/train/
 data/eval/
+artifacts/compared/
+notebooks/
 .cursor/
 .pytest_cache/
 .ruff_cache/

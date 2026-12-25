@@ -10,6 +10,7 @@ import json
 import sys
 from pathlib import Path
 
+import joblib
 import numpy as np
 import sklearn
 import torch
@@ -24,6 +25,7 @@ from models.symptoms import SYMPTOM_FEATURES, load_symptom_data
 
 DATA = ROOT / "data/train/symptoms/diabetes_data_upload.csv"
 DEST = ROOT / "artifacts/uci_dl_comparison.json"
+EXPORTS = ROOT / "artifacts/compared/uci"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 MEMBERS = 6
 # name, age transform, activation, input dropout, hidden dropout, epochs
@@ -171,12 +173,31 @@ def fit_networks(cfg, X, y, train_mask):
     return model.eval()
 
 
-def fit_predict(cfg, X, y, train_mask):
-    model = fit_networks(cfg, X, y, train_mask)
+def save_networks(path, cfg, model):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {name: value.cpu().numpy() for name, value in model.state_dict().items()}
+    joblib.dump({"config": cfg, "state": state}, path, compress=3)
+
+
+def load_networks(path):
+    saved = joblib.load(path)
+    cfg, state = saved["config"], saved["state"]
+    count, dim, _ = state["w.0"].shape
+    model = Networks(count, dim, cfg[2], cfg[0].startswith("Mono"))
+    model.load_state_dict({name: torch.from_numpy(value) for name, value in state.items()})
+    return cfg, model.eval()
+
+
+def predict_networks(cfg, model, X):
+    """One row per training job, averaged over its member networks."""
     with torch.no_grad():
-        x = encode(X, cfg[1]).expand(len(train_mask) * MEMBERS, -1, -1)
-        p = model(x, 0, 0).sigmoid().reshape(len(train_mask), MEMBERS, -1).mean(dim=1)
+        x = encode(X, cfg[1]).expand(len(model.w[0]), -1, -1)
+        p = model(x, 0, 0).sigmoid().reshape(-1, MEMBERS, len(X)).mean(dim=1)
     return p.cpu().numpy()
+
+
+def fit_predict(cfg, X, y, train_mask):
+    return predict_networks(cfg, fit_networks(cfg, X, y, train_mask), X)
 
 
 def report(y, p):

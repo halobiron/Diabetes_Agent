@@ -8,6 +8,8 @@ data/chroma/
 data/train/diabetes_binary_health_indicators_BRFSS2015.csv
 data/train/*.part
 data/train/nhanes/
+# 84 MB; notebooks/train_brfss.ipynb writes it again
+artifacts/compared/brfss/random_forest.joblib
 .env
 web/.env.local
 artifacts/*.log

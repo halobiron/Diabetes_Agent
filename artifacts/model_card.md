@@ -37,8 +37,8 @@ The experimental target is recall >= 0.80 on validation, maximizing precision
 subject to this constraint. This is not a clinically approved target.
 The historical test split is reused for a paired comparison, not a new external
 validation set. Active model metrics are in `artifacts/metrics.json`.
-Historical experiment outputs and the separate baseline artifact were deleted
-during cleanup; exact replay requires supplying the original MLP baseline again.
+`notebooks/train_brfss.ipynb` retrains the baselines and this blend, and checks that the
+result predicts the same as the active model.
 Higher recall comes with more false positives and lower precision/accuracy/F1
 at the screening threshold. Ranking gains are small; do not describe them as a
 large model improvement. Historical integration tests and screenshots predate
